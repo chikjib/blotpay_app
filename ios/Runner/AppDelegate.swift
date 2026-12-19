@@ -21,11 +21,6 @@ import OneSignalFramework
         // Initialize OneSignal
         OneSignal.initialize("f73d1186-4a67-4b6b-90be-e0319829d1cb", withLaunchOptions: launchOptions)
 
-        // Request push permissions
-        OneSignal.Notifications.requestPermission({ accepted in
-            print("User accepted notifications: \(accepted)")
-        })
-        
         // ✅ Initialize Flutter local notifications plugin if used
         FlutterLocalNotificationsPlugin.setPluginRegistrantCallback { registry in
             GeneratedPluginRegistrant.register(with: registry)

@@ -1,5 +1,5 @@
 PODS:
-  - Alamofire (5.10.2)
+  - Alamofire (5.12.2)
   - audio_session (0.0.1):
     - Flutter
   - budpay_inline_flutter (0.0.1):
@@ -23,44 +23,42 @@ PODS:
     - Flutter
   - fluttertoast (0.0.2):
     - Flutter
-  - freshchat_sdk (0.10.26):
-    - Flutter
-    - FreshchatSDK (= 6.4.0)
-  - FreshchatSDK (6.4.0)
   - image_picker_ios (0.0.1):
     - Flutter
-  - IQKeyboardCore (1.0.8)
-  - IQKeyboardManagerSwift (8.0.1):
-    - IQKeyboardManagerSwift/Appearance (= 8.0.1)
-    - IQKeyboardManagerSwift/Core (= 8.0.1)
-    - IQKeyboardManagerSwift/IQKeyboardReturnManager (= 8.0.1)
-    - IQKeyboardManagerSwift/IQKeyboardToolbarManager (= 8.0.1)
-    - IQKeyboardManagerSwift/IQTextView (= 8.0.1)
-    - IQKeyboardManagerSwift/Resign (= 8.0.1)
-  - IQKeyboardManagerSwift/Appearance (8.0.1):
+  - IQKeyboardCore (1.0.9)
+  - IQKeyboardManagerSwift (8.0.3):
+    - IQKeyboardManagerSwift/Appearance (= 8.0.3)
+    - IQKeyboardManagerSwift/Core (= 8.0.3)
+    - IQKeyboardManagerSwift/IQKeyboardReturnManager (= 8.0.3)
+    - IQKeyboardManagerSwift/IQKeyboardToolbarManager (= 8.0.3)
+    - IQKeyboardManagerSwift/IQTextView (= 8.0.3)
+    - IQKeyboardManagerSwift/Resign (= 8.0.3)
+  - IQKeyboardManagerSwift/Appearance (8.0.3):
     - IQKeyboardManagerSwift/Core
-  - IQKeyboardManagerSwift/Core (8.0.1):
+    - IQTextInputViewNotification
+  - IQKeyboardManagerSwift/Core (8.0.3):
     - IQKeyboardNotification
     - IQTextInputViewNotification
-  - IQKeyboardManagerSwift/IQKeyboardReturnManager (8.0.1):
+  - IQKeyboardManagerSwift/IQKeyboardReturnManager (8.0.3):
     - IQKeyboardReturnManager
-  - IQKeyboardManagerSwift/IQKeyboardToolbarManager (8.0.1):
+  - IQKeyboardManagerSwift/IQKeyboardToolbarManager (8.0.3):
     - IQKeyboardManagerSwift/Core
     - IQKeyboardToolbarManager
-  - IQKeyboardManagerSwift/IQTextView (8.0.1):
+  - IQKeyboardManagerSwift/IQTextView (8.0.3):
     - IQTextView
-  - IQKeyboardManagerSwift/Resign (8.0.1):
+  - IQKeyboardManagerSwift/Resign (8.0.3):
     - IQKeyboardManagerSwift/Core
-  - IQKeyboardNotification (1.0.6)
+    - IQTextInputViewNotification
+  - IQKeyboardNotification (1.0.7)
   - IQKeyboardReturnManager (1.0.6):
     - IQKeyboardCore
-  - IQKeyboardToolbar (1.1.2):
-    - IQKeyboardToolbar/Core (= 1.1.2)
-  - IQKeyboardToolbar/Core (1.1.2):
+  - IQKeyboardToolbar (1.1.5):
+    - IQKeyboardToolbar/Core (= 1.1.5)
+  - IQKeyboardToolbar/Core (1.1.5):
     - IQKeyboardCore
     - IQKeyboardToolbar/Placeholderable
-  - IQKeyboardToolbar/Placeholderable (1.1.2)
-  - IQKeyboardToolbarManager (1.1.4):
+  - IQKeyboardToolbar/Placeholderable (1.1.5)
+  - IQKeyboardToolbarManager (1.1.6):
     - IQKeyboardToolbar
     - IQTextInputViewNotification
   - IQTextInputViewNotification (1.0.9):
@@ -73,11 +71,11 @@ PODS:
   - local_auth_darwin (0.0.1):
     - Flutter
     - FlutterMacOS
-  - lottie-ios (4.5.2)
+  - lottie-ios (4.6.1)
   - monnify_payment_sdk (1.0.5):
     - Flutter
-    - MonnifyiOSSDK (~> 0.2.6)
-  - MonnifyiOSSDK (0.2.9):
+    - MonnifyiOSSDK (~> 0.3.1)
+  - MonnifyiOSSDK (0.3.1):
     - Alamofire
     - EasyTipView
     - IQKeyboardManagerSwift (~> 8.0)
@@ -172,7 +170,6 @@ DEPENDENCIES:
   - flutter_native_splash (from `.symlinks/plugins/flutter_native_splash/ios`)
   - flutter_secure_storage (from `.symlinks/plugins/flutter_secure_storage/ios`)
   - fluttertoast (from `.symlinks/plugins/fluttertoast/ios`)
-  - freshchat_sdk (from `.symlinks/plugins/freshchat_sdk/ios`)
   - image_picker_ios (from `.symlinks/plugins/image_picker_ios/ios`)
   - just_audio (from `.symlinks/plugins/just_audio/darwin`)
   - local_auth_darwin (from `.symlinks/plugins/local_auth_darwin/darwin`)
@@ -193,7 +190,6 @@ SPEC REPOS:
   trunk:
     - Alamofire
     - EasyTipView
-    - FreshchatSDK
     - IQKeyboardCore
     - IQKeyboardManagerSwift
     - IQKeyboardNotification
@@ -229,8 +225,6 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/flutter_secure_storage/ios"
   fluttertoast:
     :path: ".symlinks/plugins/fluttertoast/ios"
-  freshchat_sdk:
-    :path: ".symlinks/plugins/freshchat_sdk/ios"
   image_picker_ios:
     :path: ".symlinks/plugins/image_picker_ios/ios"
   just_audio:
@@ -261,7 +255,7 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/webview_flutter_wkwebview/darwin"
 
 SPEC CHECKSUMS:
-  Alamofire: 7193b3b92c74a07f85569e1a6c4f4237291e7496
+  Alamofire: c5f37d8f438dc1d7fd3ff767f2f80fd01ca381d7
   audio_session: 9bb7f6c970f21241b19f5a3658097ae459681ba0
   budpay_inline_flutter: 3e6df88a228d4f517aff8e812cada6e2a027a72c
   EasyTipView: a92b6edc377b81c5ac18e9fd35d5ee78e9409488
@@ -272,22 +266,20 @@ SPEC CHECKSUMS:
   flutter_native_splash: c32d145d68aeda5502d5f543ee38c192065986cf
   flutter_secure_storage: 1ed9476fba7e7a782b22888f956cce43e2c62f13
   fluttertoast: 2c67e14dce98bbdb200df9e1acf610d7a6264ea1
-  freshchat_sdk: 8281b246da71f1b415b1aa1b0e03b118d9591a7b
-  FreshchatSDK: 759c03c3f29df68e6fcfd65a98f1f3d3df8e6e09
   image_picker_ios: 7fe1ff8e34c1790d6fff70a32484959f563a928a
-  IQKeyboardCore: 8652977ec919cf5351aa2977fedd1a6546476fbc
-  IQKeyboardManagerSwift: 835fc9c6e4732398113406d84900ad2e8f141218
-  IQKeyboardNotification: eb4910401f5a0e68f97e71c62f8a0c5b7e9d535c
+  IQKeyboardCore: 250a88dfc713b2ecbe1dce250811d054fc016959
+  IQKeyboardManagerSwift: 7f6a9a1e2285732d3ff5f485ff921215253ea77e
+  IQKeyboardNotification: 3b9bc812a5af2cf97df08a363d9daa9fc0dc1848
   IQKeyboardReturnManager: fcbf51fc68d7536fc1fbcca5231c4e82576b12ac
-  IQKeyboardToolbar: a8aab764a27d55892b951e58ebfffdde14a01ce8
-  IQKeyboardToolbarManager: c8a575e8b5fffe5873d0e75312244498a0759473
+  IQKeyboardToolbar: b0f26e43b9e806e961fde2344fe379ae193236b9
+  IQKeyboardToolbarManager: 242e858cc74e06e00aa989bea1355b24d4397854
   IQTextInputViewNotification: 3b9fb27a16e7ee8958cc9092cfb07a1a9e1fd559
   IQTextView: ae13b4922f22e6f027f62c557d9f4f236b19d5c7
   just_audio: 4e391f57b79cad2b0674030a00453ca5ce817eed
   local_auth_darwin: d2e8c53ef0c4f43c646462e3415432c4dab3ae19
-  lottie-ios: 96784afc26ea031d3e2b6cae342a4b8915072489
-  monnify_payment_sdk: 6517497f6487fd7457e4a2726d9368e07525bce9
-  MonnifyiOSSDK: f22bf4820210ac35fccec06f8d6ff34f72c76855
+  lottie-ios: 6467ca7035120c5b0e0acee58bb679cf15875686
+  monnify_payment_sdk: 2a943a6b83df92889de259fda4b7cfeeb890860d
+  MonnifyiOSSDK: 54b49c08f02629fd9b616bd01418a03ff6e7e386
   onesignal_flutter: 3a2b51f9262c851166a882a553d71a8ccec4e29c
   OneSignalXCFramework: 7112f3e89563e41ebc23fe807788f11985ac541c
   OrderedSet: e539b66b644ff081c73a262d24ad552a69be3a94

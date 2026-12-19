@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.1.2+10
+version: 1.4.1+4
 
 environment:
   sdk: ^3.8.1
@@ -56,14 +56,13 @@ dependencies:
   flutter_native_contact_picker: ^0.0.10
   webview_flutter: ^4.5.0
   flutter_svg: ^2.0.10+1
-  font_awesome_flutter: ^10.8.0
-  lucide_icons_flutter: ^3.0.9
+  font_awesome_flutter: ^11.0.0
+  lucide_icons_flutter: ^3.1.15
   image_picker: ^1.2.0
   flutter_secure_storage: ^9.2.4
   budpay_inline_flutter: ^0.0.2
   shimmer: ^3.0.0
   top_snackbar_flutter: ^3.3.0
-  freshchat_sdk: ^0.10.26
   flutter_native_splash: ^2.4.6
   image: ^4.5.4
 
@@ -101,6 +100,8 @@ flutter_native_splash:
 
 # The following section is specific to Flutter packages.
 flutter:
+  config:
+    enable-swift-package-manager: false
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
@@ -118,6 +119,7 @@ flutter:
       - assets/images/onboarding-screen1.svg
       - assets/images/onboarding-screen2.svg
       - assets/images/default_image.png
+      - assets/images/profile_avatar.png
       - assets/images/ninepayment_bank.svg
       - assets/images/palmpay.svg
 

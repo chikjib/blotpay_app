@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:blotpay/styles/colors.dart';
 
-import 'package:flutter/material.dart';
 import 'logo_spinner.dart';
 
 OverlayEntry? _loaderOverlay;
@@ -15,9 +14,7 @@ void showLoader(BuildContext context, {String message = "Loading..."}) {
       children: [
         // Dim background
         Positioned.fill(
-          child: Container(
-            color: Colors.black.withValues(alpha: 0.6),
-          ),
+          child: Container(color: Colors.black.withValues(alpha: 0.8)),
         ),
         // Centered logo + text
         Center(
@@ -50,8 +47,7 @@ void hideLoader() {
   _loaderOverlay = null;
 }
 
-
-Row customProgress(double width, double height){
+Row customProgress(double width, double height) {
   return Row(
     crossAxisAlignment: CrossAxisAlignment.center,
     mainAxisAlignment: MainAxisAlignment.center,
@@ -59,14 +55,15 @@ Row customProgress(double width, double height){
       SizedBox(
         height: height,
         width: width,
-        child:  CircularProgressIndicator(strokeWidth: 2,color: primaryColor),
+        child: CircularProgressIndicator(strokeWidth: 2, color: primaryColor),
       ),
-      const SizedBox(width: 10,),
-      const Text("Loading...")
+      const SizedBox(width: 10),
+      const Text("Loading..."),
     ],
   );
 }
-Row reloader(double width, double height){
+
+Row reloader(double width, double height) {
   return Row(
     crossAxisAlignment: CrossAxisAlignment.center,
     mainAxisAlignment: MainAxisAlignment.center,
@@ -74,9 +71,9 @@ Row reloader(double width, double height){
       SizedBox(
         height: height,
         width: width,
-        child:  CircularProgressIndicator(strokeWidth: 2,color: primaryColor),
+        child: CircularProgressIndicator(strokeWidth: 2, color: primaryColor),
       ),
-      const SizedBox(width: 10,),
+      const SizedBox(width: 10),
     ],
   );
 }

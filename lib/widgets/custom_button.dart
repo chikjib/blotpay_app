@@ -13,14 +13,10 @@ void _showLoader(BuildContext context) {
       children: [
         // Semi-transparent background
         Positioned.fill(
-          child: Container(
-            color: Colors.black.withValues(alpha: 0.5),
-          ),
+          child: Container(color: Colors.black.withValues(alpha: 0.8)),
         ),
         // Center logo spinner
-        const Center(
-          child: LogoSpinner(size: 60),
-        ),
+        const Center(child: LogoSpinner(size: 60)),
       ],
     ),
   );
@@ -54,22 +50,24 @@ Widget customButton({
     });
   }
 
-  return GestureDetector(
-    onTap: status == true ? null : tap,
-    child: Container(
-      padding: const EdgeInsets.all(18),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: status == false ? primaryColor : grey,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      width: MediaQuery.of(context!).size.width,
-      child: Text(
-        status == false ? text! : 'Please wait...',
-        style: TextStyle(
-          color: white,
-          fontSize: fontSize,
-          fontWeight: fontWeight,
+  return Material(
+    color: status == false ? primaryColor : grey,
+    borderRadius: BorderRadius.circular(14),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: status == true ? null : tap,
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(14)),
+        width: MediaQuery.of(context!).size.width,
+        child: Text(
+          status == false ? text! : 'Please wait...',
+          style: TextStyle(
+            color: white,
+            fontSize: fontSize,
+            fontWeight: fontWeight,
+          ),
         ),
       ),
     ),

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../screens/services/secure_auth_service.dart';
 import 'package:blotpay/models/Transaction/transaction_model.dart';
 import 'package:blotpay/screens/Authentication/welcome_login.dart';
 import 'package:flutter/foundation.dart';
@@ -7,7 +8,6 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:blotpay/constants/app_constants.dart';
 import 'package:blotpay/models/User/user_model.dart';
-import 'package:blotpay/screens/Authentication/login.dart';
 import 'package:blotpay/utils/routers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -58,12 +58,16 @@ class DatabaseProvider extends ChangeNotifier {
 
       if (decoded is List) {
         // If it's a List, wrap it in a TransactionModel
-        String detail = jsonEncode(TransactionModel(data:
-        decoded.map((e) => TransactionModelDatum.fromJson(e)).toList()
-        ));
+        String detail = jsonEncode(
+          TransactionModel(
+            data: decoded
+                .map((e) => TransactionModelDatum.fromJson(e))
+                .toList(),
+          ),
+        );
         await _storage.write(key: "transactions", value: detail);
-        _userTransactions = TransactionModel(data:
-        decoded.map((e) => TransactionModelDatum.fromJson(e)).toList()
+        _userTransactions = TransactionModel(
+          data: decoded.map((e) => TransactionModelDatum.fromJson(e)).toList(),
         );
       } else if (decoded is Map<String, dynamic>) {
         // If it's already a Map (API pagination style)
@@ -78,7 +82,6 @@ class DatabaseProvider extends ChangeNotifier {
     }
   }
 
-
   /// Retrieve Token
   Future<String> getToken() async {
     final data = await _storage.read(key: 'token');
@@ -91,6 +94,11 @@ class DatabaseProvider extends ChangeNotifier {
       notifyListeners();
       return '';
     }
+  }
+
+  Future<String> getRefreshToken() async {
+    _refreshToken = await _storage.read(key: "refresh_token") ?? "";
+    return _refreshToken;
   }
 
   /// Retrieve User Details
@@ -113,6 +121,7 @@ class DatabaseProvider extends ChangeNotifier {
       return UserModel();
     }
   }
+
   /// Retrieve Transaction Details
   Future<TransactionModel> getTransactionDetails() async {
     final data = await _storage.read(key: 'transactions');
@@ -134,11 +143,13 @@ class DatabaseProvider extends ChangeNotifier {
     }
   }
 
-  /// Log Out - Clear everything securely
+  /// End the session while preserving device consent and biometric login.
   Future<void> logOut(BuildContext context) async {
     // 🗑️ Clear all tokens
     await _storage.delete(key: "token");
-    await _storage.delete(key: "refreshToken"); // if you’re storing refresh
+    await _storage.delete(key: "refresh_token");
+    await _storage.delete(key: "refreshToken");
+    _refreshToken = "";
     _token = "";
 
     // Optionally clear cached user details if you store them
@@ -150,14 +161,15 @@ class DatabaseProvider extends ChangeNotifier {
     // 🔄 Redirect to login screen
     if (context.mounted) {
       PageNavigator(ctx: context).nextPageOnly(page: const WelcomeLogin());
-
     }
   }
 
   Future<void> sessionLogOut(BuildContext context) async {
     // 🗑️ Clear all tokens
     await _storage.delete(key: "token");
-    await _storage.delete(key: "refreshToken"); // if you’re storing refresh
+    await _storage.delete(key: "refresh_token");
+    await _storage.delete(key: "refreshToken");
+    _refreshToken = "";
     _token = "";
 
     // Optionally clear cached user details if you store them
@@ -180,27 +192,32 @@ class DatabaseProvider extends ChangeNotifier {
       // ✅ Delay slightly so snackbar can show before navigating
       await Future.delayed(const Duration(seconds: 2));
 
-      // 🔄 Redirect to login screen
-      PageNavigator(ctx: context).nextPageOnly(page: const WelcomeLogin());
+      // Redirect only if the original screen is still present.
+      if (context.mounted) {
+        PageNavigator(ctx: context).nextPageOnly(page: const WelcomeLogin());
+      }
     }
   }
 
-
-  /// Log Out - Clear everything securely
+  /// Remove account-bound state while preserving device push consent.
   Future<void> switchUser() async {
     final prefs = await SharedPreferences.getInstance();
 
     await _storage.delete(key: "token");
     await _storage.delete(key: "user");
     await _storage.delete(key: "transactions");
-    prefs.clear();
+    await _storage.delete(key: "refresh_token");
+    await _storage.delete(key: "refreshToken");
+    await SecureAuthService.clearBiometricData();
+    await prefs.remove("biometric_login_enabled");
+    await prefs.remove("biometric_tx_enabled");
+    await prefs.remove("VISIBILITY_STATUS");
+    _refreshToken = "";
 
     _token = "";
     _userDetails = null;
     _userTransactions = null;
 
     notifyListeners();
-
   }
-
 }

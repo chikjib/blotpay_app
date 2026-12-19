@@ -21,6 +21,7 @@ class _BiometricsScreenState extends State<BiometricsScreen> {
   final LocalAuthentication auth = LocalAuthentication();
   final ValueNotifier<String?> errorNotifier = ValueNotifier(null);
 
+  bool _changingPreference = false;
   bool loginEnabled = false;
   bool transactionsEnabled = false;
 
@@ -32,6 +33,7 @@ class _BiometricsScreenState extends State<BiometricsScreen> {
 
   Future<void> _loadPrefs() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       loginEnabled = prefs.getBool("biometric_login_enabled") ?? false;
       transactionsEnabled = prefs.getBool("biometric_tx_enabled") ?? false;
@@ -43,13 +45,13 @@ class _BiometricsScreenState extends State<BiometricsScreen> {
     await prefs.setBool(key, value);
   }
 
-  void showTransactionPinModal(
-      BuildContext context,
-      Function(String pin) onSuccess,
-      ) {
+  Future<void> showTransactionPinModal(
+    BuildContext context,
+    Future<void> Function(String pin) onSuccess,
+  ) async {
     errorNotifier.value = null;
 
-    showModalBottomSheet(
+    await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
@@ -63,12 +65,21 @@ class _BiometricsScreenState extends State<BiometricsScreen> {
             return;
           }
           // Navigator.pop(context); // close modal
-          onSuccess(pin); // return pin back to parent
+          await onSuccess(pin); // return pin back to parent
         },
       ),
     );
   }
 
+  Future<void> _changePreference(Future<void> Function() change) async {
+    if (_changingPreference) return;
+    setState(() => _changingPreference = true);
+    try {
+      await change();
+    } finally {
+      if (mounted) setState(() => _changingPreference = false);
+    }
+  }
 
   /// Wrapper for fingerprint/face ID auth
   Future<bool> _authenticate(String reason) async {
@@ -91,8 +102,10 @@ class _BiometricsScreenState extends State<BiometricsScreen> {
     if (enable) {
       if (await _authenticate("Enable biometric login")) {
         final creds = await SecureAuthService.getStoredLoginCredentials();
+        if (!context.mounted) return;
         if (creds != null) {
           await _setPref("biometric_login_enabled", true);
+          if (!context.mounted) return;
           setState(() => loginEnabled = true);
           snack_success(message: "Biometric login enabled", context: context);
         } else {
@@ -105,6 +118,7 @@ class _BiometricsScreenState extends State<BiometricsScreen> {
     } else {
       if (await _authenticate("Disable biometric login")) {
         await _setPref("biometric_login_enabled", false);
+        if (!context.mounted) return;
         setState(() => loginEnabled = false);
         snack_success(message: "Biometric login disabled", context: context);
       }
@@ -113,37 +127,54 @@ class _BiometricsScreenState extends State<BiometricsScreen> {
 
   /// Toggle biometric transactions
   Future<void> _toggleTransactionBiometric(
-      BuildContext context, bool enable) async {
-    final authProvider =
-    Provider.of<AuthenticationProvider>(context, listen: false);
+    BuildContext context,
+    bool enable,
+  ) async {
+    final authProvider = Provider.of<AuthenticationProvider>(
+      context,
+      listen: false,
+    );
 
     if (enable) {
       // ✅ First check if user has created a transaction PIN on backend
       final hasPin = await authProvider.hasTransactionPin(context: context);
-      print(hasPin);
+      if (!context.mounted) return;
       if (!hasPin) {
         snack_error(
-          message: "You must create a transaction PIN before enabling biometrics.",
+          message:
+              "You must create a transaction PIN before enabling biometrics.",
           context: context,
         );
         return;
       }
 
-      // ✅ Show modal to capture transaction PIN
-      showTransactionPinModal(context, (pin) async {
+      if (!context.mounted ||
+          !await _authenticate("Enable biometric transactions")) {
+        return;
+      }
+      if (!context.mounted) return;
+
+      // Show modal to capture transaction PIN
+      await showTransactionPinModal(context, (pin) async {
         // Verify entered pin with backend
-        final verified = await authProvider.verifyTransactionPin(pin, context: context);
-        print(verified);
+        final verified = await authProvider.verifyTransactionPin(
+          pin,
+          context: context,
+        );
+        if (!context.mounted) return;
 
         if (verified) {
           // Save securely after backend confirms
           await SecureAuthService.saveTransactionPin(pin);
           await _setPref("biometric_tx_enabled", true);
 
-          if (mounted) {
+          if (context.mounted) {
             setState(() => transactionsEnabled = true);
             Navigator.of(context).pop();
-            snack_success(message: "Biometric transactions enabled", context: context);
+            snack_success(
+              message: "Biometric transactions enabled",
+              context: context,
+            );
           }
         } else {
           errorNotifier.value = "Invalid transaction PIN";
@@ -155,32 +186,12 @@ class _BiometricsScreenState extends State<BiometricsScreen> {
       if (await _authenticate("Disable biometric transactions")) {
         await _setPref("biometric_tx_enabled", false);
 
-        if (mounted) {
+        if (context.mounted) {
           setState(() => transactionsEnabled = false);
-          snack_success(message: "Biometric transactions disabled", context: context);
-        }
-      }
-    }
-  }
-
-
-  /// Login with biometrics
-  Future<void> _loginWithBiometric(BuildContext context) async {
-    if (await _authenticate("Log in with biometrics")) {
-      final creds = await SecureAuthService.getStoredLoginCredentials();
-      if (creds != null) {
-        final authProvider =
-        Provider.of<AuthenticationProvider>(context, listen: false);
-
-        final result = await authProvider.loginUser(
-          identifier: creds["identifier"]!,
-          password: creds["password"]!,
-        );
-
-        if (result['success'] == true) {
-          snack_success(message: "Logged in successfully", context: context);
-        } else {
-          snack_error(message: "Biometric login failed", context: context);
+          snack_success(
+            message: "Biometric transactions disabled",
+            context: context,
+          );
         }
       }
     }
@@ -219,8 +230,12 @@ class _BiometricsScreenState extends State<BiometricsScreen> {
             SwitchListTile(
               title: const Text("Enable Touch ID / Face ID for Login"),
               value: loginEnabled,
-              onChanged: (v) => _toggleLoginBiometric(context, v),
-              activeColor: white,
+              onChanged: _changingPreference
+                  ? null
+                  : (v) => _changePreference(
+                      () => _toggleLoginBiometric(context, v),
+                    ),
+              activeThumbColor: white,
               inactiveThumbColor: primaryColor,
               activeTrackColor: primaryColor,
             ),
@@ -231,12 +246,15 @@ class _BiometricsScreenState extends State<BiometricsScreen> {
             SwitchListTile(
               title: const Text("Enable Touch ID / Face ID for Transactions"),
               value: transactionsEnabled,
-              onChanged: (v) => _toggleTransactionBiometric(context, v),
-              activeColor: white,
+              onChanged: _changingPreference
+                  ? null
+                  : (v) => _changePreference(
+                      () => _toggleTransactionBiometric(context, v),
+                    ),
+              activeThumbColor: white,
               inactiveThumbColor: primaryColor,
               activeTrackColor: primaryColor,
             ),
-
           ],
         ),
       ),

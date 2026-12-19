@@ -1,23 +1,17 @@
+import '../../widgets/profile_avatar.dart';
 import 'package:blotpay/screens/Authentication/login.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/svg.dart';
-import 'package:freshchat_sdk/freshchat_sdk.dart';
+import 'package:blotpay/screens/AccountPage/live_chat_page.dart';
 import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as img;
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:blotpay/providers/AuthProvider/auth_provider.dart';
-import 'package:blotpay/screens/Authentication/forgot_password.dart';
-import 'package:blotpay/screens/Authentication/register.dart';
 import 'package:blotpay/screens/DashboardPage/dashboard.dart';
 import 'package:blotpay/styles/colors.dart';
 import 'package:blotpay/utils/routers.dart';
 import 'package:blotpay/utils/snack_message.dart';
-import 'package:blotpay/widgets/custom_button.dart';
-import 'package:blotpay/widgets/custom_text_field.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -53,7 +47,7 @@ class _WelcomeLoginState extends State<WelcomeLogin> {
     super.initState();
     auth = LocalAuthentication();
     auth.isDeviceSupported().then((bool isSupported) {
-      setState(() => _supportState = isSupported);
+      if (mounted) setState(() => _supportState = isSupported);
     });
     _loadDetails();
     _loadPrefs();
@@ -105,7 +99,9 @@ class _WelcomeLoginState extends State<WelcomeLogin> {
   }
 
   Future<void> _loadPrefs() async {
+    await SecureAuthService.enableBiometricsByDefault();
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       loginEnabled = prefs.getBool("biometric_login_enabled") ?? false;
     });
@@ -130,34 +126,24 @@ class _WelcomeLoginState extends State<WelcomeLogin> {
     );
     final result = await authProvider.loginUser(
       identifier: identifier.trim(),
-      password: password.trim(),
+      password: password,
     );
 
+    if (!mounted) return;
     setState(() => _isLoading = false);
 
     if (result['success'] == true) {
-      // ✅ Save for biometric login later (only on normal login)
-      // if (!biometric) {
-      //   await SecureAuthService.saveLoginCredentials(identifier, password);
-      // }
-
-      // success(message: result['message'], context: context);
       PageNavigator(ctx: context).nextPageOnly(page: const Dashboard());
     } else {
-      if (biometric) {
-        final msg = (result['message'] ?? "").toString().toLowerCase();
-
-        // Only clear if it's really bad credentials, not network issues
-        if (msg.contains("invalid") || msg.contains("incorrect")) {
-          await SecureAuthService.clearAll();
-        }
-      }
+      if (!mounted) return;
 
       snack_error(message: result['message'], context: context);
     }
   }
 
   Future<void> _fingerPrintLogin() async {
+    if (_isLoading || !loginEnabled) return;
+    setState(() => _isLoading = true);
     try {
       // 1. Ask for biometric authentication
       bool didAuthenticate = await auth.authenticate(
@@ -169,6 +155,7 @@ class _WelcomeLoginState extends State<WelcomeLogin> {
         ),
       );
 
+      if (!mounted) return;
       if (!didAuthenticate) {
         setState(() {
           biometricText = "Biometric authentication failed or cancelled.";
@@ -178,8 +165,7 @@ class _WelcomeLoginState extends State<WelcomeLogin> {
 
       // 2. Retrieve saved credentials (no extra biometric inside SecureAuthService)
       final creds = await SecureAuthService.getStoredLoginCredentials();
-      print("credentials");
-      print(creds);
+      if (!mounted) return;
       if (creds != null) {
         await _loginUser(
           context,
@@ -195,14 +181,18 @@ class _WelcomeLoginState extends State<WelcomeLogin> {
       }
     } on PlatformException catch (e) {
       print("Biometric error: $e");
-      setState(() {
-        biometricText = "Biometric authentication error: ${e.message}";
-      });
+      if (mounted) {
+        setState(() {
+          biometricText = "Biometric authentication error: ${e.message}";
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  void _openFreshchat() async {
-    Freshchat.showConversations();
+  void _openLiveChat() {
+    openLiveChat(context);
   }
 
   @override
@@ -219,256 +209,202 @@ class _WelcomeLoginState extends State<WelcomeLogin> {
     );
 
     final size = MediaQuery.of(context).size;
-
     return Scaffold(
-      backgroundColor: Colors.grey[100],
+      backgroundColor: const Color(0xfff3f7fc),
       body: SingleChildScrollView(
-        child: Column(
-          children: [
-            // Top red header with logo
-            Container(
-              height: size.height * 0.4,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [primaryColor, primaryColor],
-                ),
-                image: const DecorationImage(
-                  image: AssetImage("assets/images/pattern2.png"),
-                  repeat: ImageRepeat.noRepeat, // tile the pattern
-                  opacity: 0.1, // make it subtle
-                  fit: BoxFit.cover
-                ),
-              ),
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      width: 250,
-                      child: SvgPicture.asset(
-                        "assets/images/logo.svg",
-                        width: 250,
-                        height: 150,
-                        colorFilter: const ColorFilter.mode(
-                          Colors.white,
-                          BlendMode.srcIn,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Align(
-                    alignment: Alignment.center,
-                    child: Column(
-                      children: [
-                        SizedBox(
-                          width: 80, // set your preferred size
-                          height: 80,
-                          child: ClipOval(
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                (profileImageUrl != null &&
-                                    profileImageUrl!.isNotEmpty &&
-                                    profileImageUrl != "null"
-                                    ? FutureBuilder<ImageProvider>(
-                                  future: loadFixedNetworkImage(profileImageUrl!), // ✅ orientation fix
-                                  builder: (context, snapshot) {
-                                    if (snapshot.connectionState == ConnectionState.waiting ||
-                                        snapshot.hasError ||
-                                        !snapshot.hasData) {
-                                      // ✅ placeholder instead of spinner
-                                      return Image.asset(
-                                        'assets/images/default_image.png',
-                                        fit: BoxFit.contain,
-                                      );
-                                    }
-                                    return Image(
-                                      image: snapshot.data!,
-                                      fit: BoxFit.contain,
-                                    );
-                                  },
-                                )
-                                    : Image.asset(
-                                  'assets/images/default_image.png',
-                                  fit: BoxFit.contain,
-                                )),
-
-                                // ✅ Dimming overlay
-                                Container(
-                                  color: Colors.black.withValues(alpha: 0.3),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          "Welcome Back, ${toSentenceCase(user?.data?.fullName?.split(" ").last ?? "")}",
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: black,
-                          ),
-                        ),
-                      ],
-                    ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: size.height),
+          child: Stack(
+            children: [
+              Container(
+                width: double.infinity,
+                height: size.height * .43,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [primaryColor, const Color(0xff1e62b3)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
-
-                  const SizedBox(height: 30),
-
-                  customTextField(
-                    title: 'Password',
-                    controller: _password,
-                    hint: '******',
-                    obscure: _obscure,
-                    myIcon: const Icon(Icons.password, size: 30),
-                    suffixIcon: IconButton(
-                      onPressed: () => setState(() => _obscure = !_obscure),
-                      icon: Icon(
-                        _obscure ? Icons.visibility_off : Icons.visibility,
-                        size: 30,
-                      ),
-                    ),
+                  image: const DecorationImage(
+                    image: AssetImage('assets/images/pattern2.png'),
+                    fit: BoxFit.cover,
+                    opacity: .09,
                   ),
-
-                  Align(
-                    alignment: Alignment.topLeft,
-                    child: GestureDetector(
-                      onTap: () {
-                        PageNavigator(
-                          ctx: context,
-                        ).nextPage(page: const ForgotPasswordPage());
-                      },
-                      child: const Text(
-                        'Forgot Password?',
+                ),
+                child: SafeArea(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 86,
+                        height: 86,
+                        padding: EdgeInsets.zero,
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                        ),
+                        child: ProfileAvatar(url: profileImageUrl),
+                      ),
+                      const SizedBox(height: 18),
+                      const Text(
+                        'Welcome Back',
                         style: TextStyle(
-                          fontSize: 16,
+                          color: Colors.white,
+                          fontSize: 25,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      Text(
+                        sentenceCase(user?.data?.username ?? ''),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 21,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
+                    ],
+                  ),
+                ),
+              ),
+              Container(
+                margin: EdgeInsets.fromLTRB(20, size.height * .38, 20, 24),
+                padding: const EdgeInsets.fromLTRB(24, 30, 24, 30),
+                constraints: BoxConstraints(minHeight: size.height * .62),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.all(Radius.circular(24)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Color(0x100a3a8b),
+                      blurRadius: 24,
+                      offset: Offset(0, 8),
                     ),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    children: [
-                      Flexible(
-                        fit: FlexFit.tight,
-                        // or loose if you want button smaller
-                        child: Consumer<AuthenticationProvider>(
-                          builder: (context, auth, child) {
-                            return customButton(
-                              text: 'Log In',
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              tap: () {
-                                if (_identifier.text.isEmpty ||
-                                    _password.text.isEmpty) {
-                                  snack_error(
-                                    message: "All fields are required!",
-                                    context: context,
-                                  );
-                                } else {
-                                  _loginUser(
-                                    context,
-                                    _identifier.text,
-                                    _password.text,
-                                  );
-                                }
-                              },
-                              context: context,
-                              status: _isLoading || auth.isLoading,
-                            );
-                          },
-                        ),
-                      ),
-
-                      if (_supportState && loginEnabled)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 8),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: primaryColor,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: IconButton(
-                              onPressed: _fingerPrintLogin,
-                              icon: Icon(
-                                Icons.fingerprint,
-                                color: white,
-                                size: 40,
-                              ),
-                            ),
+                  ],
+                ),
+                child: Column(
+                  children: [
+                    TextField(
+                      controller: _password,
+                      obscureText: _obscure,
+                      decoration: InputDecoration(
+                        hintText: 'Enter your password',
+                        isDense: true,
+                        constraints: const BoxConstraints(minHeight: 56),
+                        prefixIcon: const Icon(Icons.lock_outline),
+                        suffixIcon: IconButton(
+                          onPressed: () => setState(() => _obscure = !_obscure),
+                          icon: Icon(
+                            _obscure ? Icons.visibility_off : Icons.visibility,
                           ),
                         ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 50),
-
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        "Not  ${sentenceCase(user?.data?.username ?? "")}? ",
-                        style: TextStyle(fontSize: 16, color: black),
+                        filled: true,
+                        fillColor: const Color(0xfff6f7f8),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 18,
+                        ),
                       ),
-                      GestureDetector(
-                        onTap: () {
-                          PageNavigator(
-                            ctx: context,
-                          ).nextPageOnly(page: const LoginPage());
-                        },
-                        child: Text(
-                          'Switch Account',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
+                    ),
+                    const SizedBox(height: 26),
+                    Consumer<AuthenticationProvider>(
+                      builder: (context, auth, _) => SizedBox(
+                        width: double.infinity,
+                        height: 52,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: primaryColor,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          onPressed: (_isLoading || auth.isLoading)
+                              ? null
+                              : () {
+                                  if (_password.text.isEmpty) {
+                                    snack_error(
+                                      message: 'Password is required',
+                                      context: context,
+                                    );
+                                  } else {
+                                    _loginUser(
+                                      context,
+                                      _identifier.text,
+                                      _password.text,
+                                    );
+                                  }
+                                },
+                          child: (_isLoading || auth.isLoading)
+                              ? const CircularProgressIndicator(
+                                  color: Colors.white,
+                                )
+                              : const Text(
+                                  'Verify',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ),
+                    if (_supportState && loginEnabled) ...[
+                      const SizedBox(height: 26),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 52,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(color: primaryColor),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          onPressed: _fingerPrintLogin,
+                          child: Icon(
+                            Icons.fingerprint,
                             color: primaryColor,
+                            size: 34,
                           ),
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 30,),
-                  GestureDetector(
-                    onTap: _openFreshchat,
-                    child: Row(
+                    const SizedBox(height: 32),
+                    Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(CupertinoIcons.chat_bubble),
-                        const SizedBox(width: 8,),
-                        Text("Live Chat", style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w400,
-                          color: black,
-                        ),)
-
+                        const Text(
+                          'Switch Account? ',
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                        GestureDetector(
+                          onTap: () => PageNavigator(
+                            ctx: context,
+                          ).nextPageOnly(page: const LoginPage()),
+                          child: Text(
+                            'Logout',
+                            style: TextStyle(
+                              color: primaryColor,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
-                  )
-
-                ],
+                    const SizedBox(height: 22),
+                    TextButton.icon(
+                      onPressed: _openLiveChat,
+                      icon: const Icon(CupertinoIcons.chat_bubble),
+                      label: const Text('Need help?'),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

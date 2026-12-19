@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:blotpay/providers/Database/db_provider.dart';
 
 import '../../helpers/auth_helpers.dart';
+import '../../screens/services/secure_auth_service.dart';
 import '../../utils/format_errors.dart';
 
 class AuthenticationProvider extends ChangeNotifier {
@@ -42,7 +43,7 @@ class AuthenticationProvider extends ChangeNotifier {
       "password": password,
       "password2": password,
       "phone_no": phoneNumber,
-      "referral": referral_code
+      "referral": referral_code,
     };
 
     print(body);
@@ -76,7 +77,10 @@ class AuthenticationProvider extends ChangeNotifier {
       }
     } on SocketException {
       _setLoading(false);
-      return {"success": false, "message": "Internet connection is not available"};
+      return {
+        "success": false,
+        "message": "Internet connection is not available",
+      };
     } catch (e) {
       _setLoading(false);
       debugPrint("registerUser error: $e");
@@ -107,14 +111,21 @@ class AuthenticationProvider extends ChangeNotifier {
 
       if (req.statusCode == 200 || req.statusCode == 201) {
         final res = json.decode(req.body);
-        print(res);
 
         final token = res['data']['access'] as String;
         final refresh = res['data']['refresh'] as String;
-        final user = json.encode(res['data']['user']);
+        final user = json.encode({'data': res['data']['user']});
         final transactions = json.encode(res['data']['transactions']);
 
         final db = DatabaseProvider();
+        final previousUser = await db.getUserDetails();
+        final nextUser = res['data']['user'];
+        if (previousUser.data?.id != null &&
+            previousUser.data?.id.toString() != nextUser['id'].toString()) {
+          await db.switchUser();
+        }
+        await SecureAuthService.saveLoginCredentials(identifier, password);
+        await SecureAuthService.enableBiometricsByDefault();
         await db.saveToken(token, refresh);
         await db.saveUserDetails(user);
         await db.saveTransactionDetails(transactions);
@@ -127,7 +138,10 @@ class AuthenticationProvider extends ChangeNotifier {
       }
     } on SocketException {
       _setLoading(false);
-      return {"success": false, "message": "Internet connection is not available"};
+      return {
+        "success": false,
+        "message": "Internet connection is not available",
+      };
     } catch (e) {
       _setLoading(false);
       debugPrint("loginUser error: $e");
@@ -157,7 +171,7 @@ class AuthenticationProvider extends ChangeNotifier {
         return {
           "success": true,
           "message":
-          "An Email has been sent to your email address, please follow the instructions to reset your password"
+              "An Email has been sent to your email address, please follow the instructions to reset your password",
         };
       } else {
         final res = json.decode(req.body);
@@ -166,7 +180,10 @@ class AuthenticationProvider extends ChangeNotifier {
       }
     } on SocketException {
       _setLoading(false);
-      return {"success": false, "message": "Internet connection is not available"};
+      return {
+        "success": false,
+        "message": "Internet connection is not available",
+      };
     } catch (e) {
       _setLoading(false);
       debugPrint("forgotPassword error: $e");
@@ -179,12 +196,14 @@ class AuthenticationProvider extends ChangeNotifier {
   // -------------------------
   Future<Map<String, dynamic>> logoutUser(BuildContext? context) async {
     final db = DatabaseProvider();
-    final token = await db.getToken();
+    final refresh = await db.getRefreshToken();
 
     _setLoading(true);
 
     try {
-      final req = await authPost("logout/", {"token": token}, context: context!);
+      final req = await authPost("/auth/logout/", {
+        "refresh_token": refresh,
+      }, context: context!);
 
       _setLoading(false);
 
@@ -197,7 +216,10 @@ class AuthenticationProvider extends ChangeNotifier {
       }
     } on SocketException {
       _setLoading(false);
-      return {"success": false, "message": "Internet connection is not available"};
+      return {
+        "success": false,
+        "message": "Internet connection is not available",
+      };
     } catch (e) {
       _setLoading(false);
       debugPrint("logoutUser error: $e");
@@ -210,7 +232,10 @@ class AuthenticationProvider extends ChangeNotifier {
   // -------------------------
   Future<bool> hasTransactionPin({BuildContext? context}) async {
     try {
-      final response = await authGet("/verify-transaction-pin/", context: context);
+      final response = await authGet(
+        "/verify-transaction-pin/",
+        context: context,
+      );
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         return data["data"]["has_pin"] ?? false;
@@ -226,14 +251,15 @@ class AuthenticationProvider extends ChangeNotifier {
   // -------------------------
   Future<bool> verifyTransactionPin(String pin, {BuildContext? context}) async {
     try {
-      final response = await authPost(
-        "/verify-transaction-pin/",
-        {"transaction_pin": pin},
-        context: context!,
-      );
+      final response = await authPost("/verify-transaction-pin/", {
+        "transaction_pin": pin,
+      }, context: context!);
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        return data["data"]["valid"] == true;
+        final valid = data["data"]["valid"] == true;
+        if (valid)
+          await SecureAuthService.enableBiometricsByDefault(verifiedPin: pin);
+        return valid;
       }
     } catch (e) {
       debugPrint("Error verifying transaction PIN: $e");

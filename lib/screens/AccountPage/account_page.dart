@@ -1,4 +1,6 @@
+import '../../widgets/profile_avatar.dart';
 import 'dart:convert';
+import '../../widgets/avatar_picker.dart';
 
 import 'package:blotpay/helpers/auth_helpers.dart';
 import 'package:blotpay/screens/AccountPage/biometric_page.dart';
@@ -21,9 +23,8 @@ import 'package:blotpay/utils/routers.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:onesignal_flutter/onesignal_flutter.dart';
+import '../services/push_notification_service.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../constants/app_constants.dart';
@@ -35,7 +36,6 @@ import '../Authentication/login.dart';
 
 import 'dart:typed_data';
 import 'package:image/image.dart' as img;
-
 
 class AccountPage extends StatefulWidget {
   const AccountPage({super.key});
@@ -53,13 +53,11 @@ class _AccountPageState extends State<AccountPage> {
   String? email;
   String? phone;
   String? profileImageUrl;
-  bool _loading = true;     // 👈 for shimmer/loader state
+  bool _loading = true; // 👈 for shimmer/loader state
   bool _refreshing = false; // 👈 to prevent duplicate API calls
 
   bool _isEnabled = false; // default
   bool _loadingPrefs = true; // wait until pref loads
-
-
 
   @override
   void initState() {
@@ -67,12 +65,11 @@ class _AccountPageState extends State<AccountPage> {
     super.initState();
     _loadUser();
     _loadNotificationPref(); // 👈 load OneSignal pref
-
   }
 
   Future<void> _loadNotificationPref() async {
-    final prefs = await SharedPreferences.getInstance();
-    final enabled = prefs.getBool("push_notifications_enabled") ?? false;
+    final enabled = await PushNotificationService.isEnabled();
+    if (!mounted) return;
     setState(() {
       _isEnabled = enabled;
       _loadingPrefs = false;
@@ -121,7 +118,8 @@ class _AccountPageState extends State<AccountPage> {
   bool _looksUpsideDown(img.Image image) {
     final int width = image.width;
     final int height = image.height;
-    final int sampleRows = (height * 0.15).toInt(); // use 15% top & bottom slices
+    final int sampleRows = (height * 0.15)
+        .toInt(); // use 15% top & bottom slices
 
     double topBrightness = 0;
     double bottomBrightness = 0;
@@ -151,62 +149,58 @@ class _AccountPageState extends State<AccountPage> {
     return isUpsideDown;
   }
 
-  Future<void> _updateNotificationStatus(bool enabled) async {
+  Future<bool> _updateNotificationStatus(bool enabled) async {
     try {
-      final body = {
-        "full_name": fullName,
-        "enable_push_notification": enabled
-      };
-      print(body);
-      final response = await authPut(
-        "/update-user-profile/", body, context: context);
-
-      if (response.statusCode == 200) {
-        print("📡 Server updated: Notifications ${enabled ? "enabled" : "disabled"}");
-      } else {
-        print("❌ Failed to update server: ${response.body}");
-      }
-    } catch (e) {
-      print("⚠️ Error updating notification status: $e");
+      final response = await authPut("/update-user-profile/", {
+        "enable_push_notification": enabled,
+      }, context: context);
+      return response.statusCode == 200;
+    } catch (_) {
+      return false;
     }
   }
 
+  bool _savingNotification = false;
 
   Future<void> _toggleNotification(bool enable) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool("push_notifications_enabled", enable);
-
+    if (_savingNotification) return;
+    setState(() => _savingNotification = true);
     try {
-      if (enable) {
-        // Request permission from OS
-        final accepted =
-        await OneSignal.Notifications.requestPermission(true);
-
-        if (accepted) {
-          await OneSignal.User.pushSubscription.optIn();
-
-          // ✅ Update backend
-          await _updateNotificationStatus(true);
-
-          print("✅ Push Notifications Enabled");
-        } else {
-          setState(() => _isEnabled = false); // revert toggle
-          await prefs.setBool("push_notifications_enabled", false);
-          print("❌ User denied permission");
+      final saved = await PushNotificationService.setEnabled(enable);
+      if (!mounted) return;
+      if (saved) {
+        setState(() => _isEnabled = enable);
+        final synced = await _updateNotificationStatus(enable);
+        if (!synced && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Device preference saved. Account sync will retry when you reopen settings.',
+              ),
+            ),
+          );
         }
       } else {
-        await OneSignal.User.pushSubscription.optOut();
-
-        // ✅ Update backend
-        await _updateNotificationStatus(false);
-
-        print("🔕 Push Notifications Disabled");
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Allow notifications in device settings to enable push notifications.',
+            ),
+          ),
+        );
       }
-    } catch (e) {
-      print("⚠️ Error toggling notifications: $e");
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unable to update notifications. Please try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingNotification = false);
     }
   }
-
 
   String toSentenceCase(String text) {
     if (text.isEmpty) return text;
@@ -224,9 +218,7 @@ class _AccountPageState extends State<AccountPage> {
         userName = user?.data?.username ?? "";
         email = user?.data?.email ?? "";
         phone = user?.data?.phoneNo ?? "";
-        _isEnabled = user?.data?.enablePushNotification ?? false;
         print(_isEnabled);
-
 
         final userLevelWord = user?.data?.userLevel ?? "";
         if (userLevelWord.isNotEmpty) {
@@ -238,19 +230,13 @@ class _AccountPageState extends State<AccountPage> {
       });
     }
 
-    if(_isEnabled) {
-      final accepted =
-      await OneSignal.Notifications.requestPermission(true);
-
-      if (accepted) {
-        await OneSignal.User.pushSubscription.optIn();
-
-        print("✅ Push Notifications Enabled");
-      }
-    }
-
     // 2. Refresh from API
-    _refreshUser();
+    await _refreshUser();
+    if (mounted) {
+      await _updateNotificationStatus(
+        await PushNotificationService.isEnabled(),
+      );
+    }
   }
 
   Future<void> _refreshUser() async {
@@ -258,7 +244,9 @@ class _AccountPageState extends State<AccountPage> {
     setState(() => _refreshing = true);
 
     try {
-      final freshUser = await UserProvider().getUser(context: context); // 👈 API call
+      final freshUser = await UserProvider().getUser(
+        context: context,
+      ); // 👈 API call
 
       if (mounted) {
         setState(() {
@@ -268,7 +256,6 @@ class _AccountPageState extends State<AccountPage> {
           userName = user?.data?.username ?? "";
           email = user?.data?.email ?? "";
           phone = user?.data?.phoneNo ?? "";
-          _isEnabled = user?.data?.enablePushNotification ?? false;
 
           final userLevelWord = user?.data?.userLevel ?? "";
           if (userLevelWord.isNotEmpty) {
@@ -277,23 +264,52 @@ class _AccountPageState extends State<AccountPage> {
           }
         });
       }
-        } catch (e) {
+    } catch (e) {
       debugPrint("Error refreshing user: $e");
     } finally {
       if (mounted) setState(() => _refreshing = false);
     }
+  }
 
-    if(_isEnabled) {
-      final accepted =
-      await OneSignal.Notifications.requestPermission(true);
+  bool _savingAvatar = false;
 
-      if (accepted) {
-        await OneSignal.User.pushSubscription.optIn();
-
-        print("✅ Push Notifications Enabled");
+  Future<void> _chooseAvatar() async {
+    if (_savingAvatar || user?.data == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final file = await chooseAvatar(context);
+      if (file == null || !mounted) return;
+      setState(() => _savingAvatar = true);
+      try {
+        final result = await context.read<UserProvider>().updateUser(
+          photo: file,
+          fullName: fullName ?? '',
+          phoneNo: phone ?? '',
+          context: context,
+        );
+        if (!mounted) return;
+        if (result['success'] == true) await _refreshUser();
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              result['success'] == true
+                  ? 'Avatar updated'
+                  : result['message'] ?? 'Unable to save avatar',
+            ),
+          ),
+        );
+      } finally {
+        await file.delete();
       }
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Unable to save avatar. Please try again.'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _savingAvatar = false);
     }
-
   }
 
   void _showManagePinSheet(BuildContext context) {
@@ -511,78 +527,52 @@ class _AccountPageState extends State<AccountPage> {
               child: Row(
                 children: [
                   _loading
-                      ? const ShimmerLoader(
-                    height: 60,
-                    width: 60,
-                    radius: 60,
-                  ):
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      // Profile with circular border + dim overlay
-                      Container(
-                        width: 60,
-                        height: 60,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: black,
-                            width: 3,
-                          ),
-                        ),
-                        child: ClipOval(
-                          child: ColorFiltered(
-                            colorFilter: ColorFilter.mode(
-                              Colors.black.withValues(alpha: 0.3), // ✅ dim effect
-                              BlendMode.darken,
+                      ? const ShimmerLoader(height: 60, width: 60, radius: 60)
+                      : Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            // Profile with circular border + dim overlay
+                            Container(
+                              width: 60,
+                              height: 60,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(color: black, width: 3),
+                              ),
+                              child: ProfileAvatar(
+                                url: profileImageUrl,
+                                size: 90,
+                              ),
                             ),
-                            child: profileImageUrl != null &&
-                                profileImageUrl!.isNotEmpty &&
-                                profileImageUrl != "null"
-                                ? FutureBuilder<ImageProvider>(
-                              future: loadFixedNetworkImage(profileImageUrl!), // ✅ fix orientation
-                              builder: (context, snapshot) {
-                                if (snapshot.connectionState == ConnectionState.waiting ||
-                                    snapshot.hasError ||
-                                    !snapshot.hasData) {
-                                  // ✅ Static placeholder instead of CircleAvatar
-                                  return Image.asset(
-                                    'assets/images/default_image.png',
-                                    fit: BoxFit.contain,
-                                  );
-                                }
-                                return Image(
-                                  image: snapshot.data!,
-                                  fit: BoxFit.contain,
-                                );
-                              },
-                            )
-                                : Image.asset(
-                              'assets/images/default_image.png',
-                              fit: BoxFit.contain,
-                            ),
-                          ),
-                        ),
-                      ),
 
-                      // Badge
-                      Positioned(
-                        bottom: 2,
-                        right: -2,
-                        child: Container(
-                          decoration: const BoxDecoration(
-                            color: Colors.grey,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            LucideIcons.badgeCheck,
-                            size: 18,
-                            color: Colors.white,
-                          ),
+                            Positioned(
+                              bottom: -6,
+                              right: -8,
+                              child: IconButton.filled(
+                                tooltip: 'Choose Avatar',
+                                onPressed: _savingAvatar ? null : _chooseAvatar,
+                                style: IconButton.styleFrom(
+                                  backgroundColor: primaryColor,
+                                  minimumSize: const Size(28, 28),
+                                  padding: const EdgeInsets.all(6),
+                                ),
+                                icon: _savingAvatar
+                                    ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(
+                                        LucideIcons.pencil,
+                                        size: 16,
+                                        color: Colors.white,
+                                      ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
-                  ),
                   const SizedBox(width: 12),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -608,8 +598,8 @@ class _AccountPageState extends State<AccountPage> {
                       //   radius: 4,
                       // )
                       // :
-      Text(
-        '@${userName ?? ""}',
+                      Text(
+                        '@${userName ?? ""}',
                         style: TextStyle(
                           color: Colors.grey,
                           fontSize: 14,
@@ -712,7 +702,7 @@ class _AccountPageState extends State<AccountPage> {
                 ).nextPage(page: AccountLevelsPage(user: user));
               },
               child: _buildListTile(
-                icon: FontAwesomeIcons.bars,
+                icon: FontAwesomeIcons.bars.data,
                 title: 'Account Levels',
               ),
             ),
@@ -763,9 +753,7 @@ class _AccountPageState extends State<AccountPage> {
 
             GestureDetector(
               onTap: () {
-                PageNavigator(
-                  ctx: context,
-                ).nextPage(page: BiometricsScreen());
+                PageNavigator(ctx: context).nextPage(page: BiometricsScreen());
               },
               child: _buildListTile(
                 icon: LucideIcons.scanFace,
@@ -794,11 +782,12 @@ class _AccountPageState extends State<AccountPage> {
                 activeThumbColor: Colors.white,
                 activeTrackColor: primaryColor, // red when ON
                 inactiveThumbColor: Colors.white,
-                inactiveTrackColor: primaryColor.withValues(alpha:0.2), // grey when OFF
-                onChanged: (val) {
-                  setState(() => _isEnabled = val);
-                  _toggleNotification(val);
-                },
+                inactiveTrackColor: primaryColor.withValues(
+                  alpha: 0.2,
+                ), // grey when OFF
+                onChanged: _loadingPrefs || _savingNotification
+                    ? null
+                    : _toggleNotification,
               ),
             ),
             const SizedBox(height: 25),
@@ -815,40 +804,42 @@ class _AccountPageState extends State<AccountPage> {
               ),
             ),
             const SizedBox(height: 16),
-        Consumer<UserProvider>(
-          builder: (context, userProvider, child) {
-            return GestureDetector(
-              onTap: () async {
-                final confirmed = await _showCloseAccountDialog(context);
-                if (!confirmed) return;
+            Consumer<UserProvider>(
+              builder: (context, userProvider, child) {
+                return GestureDetector(
+                  onTap: () async {
+                    final confirmed = await _showCloseAccountDialog(context);
+                    if (!confirmed) return;
 
-                final result = await userProvider.closeAccount(context: context);
+                    final result = await userProvider.closeAccount(
+                      context: context,
+                    );
 
-                if (result['success'] == true) {
-                  customDialogSuccess(
-                    context,
-                    result['message'],
-                    "Close Account",
-                    const LoginPage(), // redirect after closing
-                  );
-                  await DatabaseProvider().logOut(context);
-                } else {
-                  customDialogError(
-                    context,
-                    result['message'],
-                    "Close Account",
-                  );
-                }
+                    if (result['success'] == true) {
+                      customDialogSuccess(
+                        context,
+                        result['message'],
+                        "Close Account",
+                        const LoginPage(), // redirect after closing
+                      );
+                      await DatabaseProvider().logOut(context);
+                    } else {
+                      customDialogError(
+                        context,
+                        result['message'],
+                        "Close Account",
+                      );
+                    }
+                  },
+                  child: _buildListTile(
+                    icon: LucideIcons.userX,
+                    title: 'Close Account',
+                  ),
+                );
               },
-              child: _buildListTile(
-                icon: LucideIcons.userX,
-                title: 'Close Account',
-              ),
-            );
-          },
-        ),
+            ),
 
-        GestureDetector(
+            GestureDetector(
               onTap: () {
                 PageNavigator(
                   ctx: context,
@@ -960,7 +951,11 @@ class _AccountPageState extends State<AccountPage> {
   }
 }
 
-Widget _buildListTile({required IconData icon, required String title, Widget? trailing}) {
+Widget _buildListTile({
+  required IconData icon,
+  required String title,
+  Widget? trailing,
+}) {
   return Column(
     children: [
       Container(
@@ -971,8 +966,8 @@ Widget _buildListTile({required IconData icon, required String title, Widget? tr
         child: ListTile(
           leading: Icon(icon, color: Colors.black),
           title: Text(title),
-          trailing: trailing ??
-              const Icon(Icons.arrow_forward_ios_rounded, size: 12),
+          trailing:
+              trailing ?? const Icon(Icons.arrow_forward_ios_rounded, size: 12),
           tileColor: Colors.white,
         ),
       ),

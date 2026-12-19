@@ -416,9 +416,7 @@ class _ElectricityPageState extends State<ElectricityPage> {
               debugPrint("Back press blocked while loading...");
             }
           },
-          child:
-
-          AuthorizeTransactionModal(
+          child: AuthorizeTransactionModal(
             onPinComplete: (pin) async {
               setState(() => _isSubmitting = true);
 
@@ -454,7 +452,9 @@ class _ElectricityPageState extends State<ElectricityPage> {
                     const Dashboard(),
                   );
 
-                  debugPrint("electricity success response: ${result["message"]}");
+                  debugPrint(
+                    "electricity success response: ${result["message"]}",
+                  );
                   sendNotification("Electricity Purchase", result["message"]);
                 }
               } else {
@@ -475,8 +475,7 @@ class _ElectricityPageState extends State<ElectricityPage> {
               }
             },
             errorNotifier: errorNotifier,
-          )
-          ,
+          ),
         );
       },
     );
@@ -556,8 +555,8 @@ class _ElectricityPageState extends State<ElectricityPage> {
                             const Text(
                               "Select disco",
                               style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -570,9 +569,11 @@ class _ElectricityPageState extends State<ElectricityPage> {
                                   margin: const EdgeInsets.symmetric(
                                     vertical: 10,
                                   ),
+                                  constraints: const BoxConstraints(
+                                    minHeight: 56,
+                                  ),
                                   padding: const EdgeInsets.symmetric(
-                                    vertical: 18,
-                                    horizontal: 10,
+                                    horizontal: 16,
                                   ),
                                   decoration: ShapeDecoration(
                                     shape: RoundedRectangleBorder(
@@ -813,8 +814,9 @@ class _ElectricityPageState extends State<ElectricityPage> {
                                             selectedDisco?.title ??
                                                 "Select Disco",
                                             style: TextStyle(
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.w600,
+                                              fontSize: 14,
+                                              height: 1.2,
+                                              fontWeight: FontWeight.w400,
                                               color: discos.isNotEmpty
                                                   ? Colors.black
                                                   : Colors.grey,
@@ -824,7 +826,7 @@ class _ElectricityPageState extends State<ElectricityPage> {
                                         ),
                                         Icon(
                                           Icons.arrow_drop_down,
-                                          size: 30,
+                                          size: 20,
                                           color: discos.isNotEmpty
                                               ? Colors.black
                                               : Colors.grey,
@@ -864,10 +866,8 @@ class _ElectricityPageState extends State<ElectricityPage> {
                           ignoring: items.isEmpty, // disable if empty
                           child: Container(
                             margin: const EdgeInsets.symmetric(vertical: 10),
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 18,
-                              horizontal: 10,
-                            ),
+                            constraints: const BoxConstraints(minHeight: 56),
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
                             decoration: ShapeDecoration(
                               shape: RoundedRectangleBorder(
                                 side: BorderSide(
@@ -878,7 +878,7 @@ class _ElectricityPageState extends State<ElectricityPage> {
                                   style: BorderStyle.solid,
                                 ),
                                 borderRadius: const BorderRadius.all(
-                                  Radius.circular(10.0),
+                                  Radius.circular(12.0),
                                 ),
                               ),
                             ),
@@ -1003,11 +1003,13 @@ class _ElectricityPageState extends State<ElectricityPage> {
                                       color: items.isNotEmpty
                                           ? Colors.black
                                           : Colors.grey,
-                                      fontSize: 16,
+                                      fontSize: 14,
+                                      height: 1.2,
                                     ),
                                   ),
                                   Icon(
                                     Icons.keyboard_arrow_down,
+                                    size: 20,
                                     color: items.isNotEmpty
                                         ? Colors.black
                                         : Colors.grey,
@@ -1030,31 +1032,38 @@ class _ElectricityPageState extends State<ElectricityPage> {
                     onChanged: (value) {
                       if (_debounce?.isActive ?? false) _debounce!.cancel();
 
-                      _debounce = Timer(const Duration(milliseconds: 500), () async {
-                        if (value!.length == 11) {
-                          setState(() => isVerifying = true);
+                      _debounce = Timer(
+                        const Duration(milliseconds: 500),
+                        () async {
+                          if (value!.length == 11) {
+                            setState(() => isVerifying = true);
 
-                          final electricity = Provider.of<ElectricityProvider>(
-                            context,
-                            listen: false,
-                          );
-                          final result = await electricity.verifyElectricity(
-                            packageId: packageId.toString(),
-                            meterNo: value,
-                            meterType: meterType.toLowerCase(),
-                            context: context,
-                          );
-                          if (result["success"]) {
-                            setState(() {
-                              customerName = result["customerName"];
-                              isVerifying = false;
-                            });
-                          } else {
-                            snack_error(message: result["message"], context: context);
-                            setState(() => isVerifying = false);
+                            final electricity =
+                                Provider.of<ElectricityProvider>(
+                                  context,
+                                  listen: false,
+                                );
+                            final result = await electricity.verifyElectricity(
+                              packageId: packageId.toString(),
+                              meterNo: value,
+                              meterType: meterType.toLowerCase(),
+                              context: context,
+                            );
+                            if (result["success"]) {
+                              setState(() {
+                                customerName = result["customerName"];
+                                isVerifying = false;
+                              });
+                            } else {
+                              snack_error(
+                                message: result["message"],
+                                context: context,
+                              );
+                              setState(() => isVerifying = false);
+                            }
                           }
-                        }
-                      });
+                        },
+                      );
                     },
                     validator: (value) =>
                         validations.validateText(value, "Meter Number"),

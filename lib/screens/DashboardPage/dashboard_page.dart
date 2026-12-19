@@ -1,3 +1,4 @@
+import '../services/secure_auth_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,7 +8,6 @@ import '../../models/User/user_model.dart';
 import '../../providers/Database/db_provider.dart';
 import '../../providers/UserProvider/user_provider.dart';
 import '../../providers/TransactionProvider/transaction_provider.dart';
-import '../../providers/SlideProvider/slides_provider.dart';
 import '../../styles/colors.dart';
 import 'dashboard_widgets/quick_actions.dart';
 import 'dashboard_widgets/top_bar.dart';
@@ -33,6 +33,7 @@ class _DashboardPageState extends State<DashboardPage>
   @override
   void initState() {
     super.initState();
+    SecureAuthService.enableBiometricsByDefault();
     _initDashboard();
   }
 
@@ -57,7 +58,6 @@ class _DashboardPageState extends State<DashboardPage>
     if (mounted) {
       setState(() {
         _toggleWalletVisibility = pref.getBool("VISIBILITY_STATUS") ?? false;
-        pref.setBool("biometric_login_enabled", true);
       });
     }
   }
@@ -68,7 +68,9 @@ class _DashboardPageState extends State<DashboardPage>
 
     try {
       // ✅ Refresh transactions
-      await context.read<TransactionProvider>().getTransactions(context: context);
+      await context.read<TransactionProvider>().getTransactions(
+        context: context,
+      );
 
       // ✅ Refresh user
       final freshUser = await UserProvider().getUser(context: context);
@@ -99,7 +101,7 @@ class _DashboardPageState extends State<DashboardPage>
             padding: const EdgeInsets.all(16),
             children: [
               TopBar(user: user),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
               WalletCard(
                 user: user,
                 toggleVisibility: _toggleWalletVisibility,
@@ -111,9 +113,9 @@ class _DashboardPageState extends State<DashboardPage>
                   });
                 },
               ),
-              const SizedBox(height: 25),
+              const SizedBox(height: 16),
               const QuickActions(),
-              const SizedBox(height: 25),
+              const SizedBox(height: 16),
               // ✅ Now TransactionsList reads directly from Provider
               const TransactionsList(),
             ],

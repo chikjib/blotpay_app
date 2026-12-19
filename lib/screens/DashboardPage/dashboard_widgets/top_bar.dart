@@ -1,5 +1,6 @@
+import '../../../widgets/profile_avatar.dart';
 import 'package:flutter/material.dart';
-import 'package:freshchat_sdk/freshchat_sdk.dart';
+import 'package:blotpay/screens/AccountPage/live_chat_page.dart';
 import 'package:http/http.dart' as http;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -19,10 +20,6 @@ class TopBar extends StatelessWidget {
   String toSentenceCase(String text) {
     if (text.isEmpty) return text;
     return text[0].toUpperCase() + text.substring(1).toLowerCase();
-  }
-
-  void _openFreshchat() async {
-    Freshchat.showConversations();
   }
 
   /// Load and automatically correct image orientation for both JPEG and PNG.
@@ -60,14 +57,15 @@ class TopBar extends StatelessWidget {
     }
 
     // 🖼️ Fallback image if anything fails
-    return const AssetImage('assets/images/default_image.png');
+    return const AssetImage('assets/images/profile_avatar.png');
   }
 
   /// Detects if an image looks upside down by comparing brightness of top and bottom halves.
   bool _looksUpsideDown(img.Image image) {
     final int width = image.width;
     final int height = image.height;
-    final int sampleRows = (height * 0.15).toInt(); // use 15% top & bottom slices
+    final int sampleRows = (height * 0.15)
+        .toInt(); // use 15% top & bottom slices
 
     double topBrightness = 0;
     double bottomBrightness = 0;
@@ -97,6 +95,19 @@ class TopBar extends StatelessWidget {
     return isUpsideDown;
   }
 
+  Widget _defaultAvatar() => ClipOval(
+    child: OverflowBox(
+      maxWidth: 100,
+      maxHeight: 217,
+      child: Image.asset(
+        'assets/images/profile_avatar.png',
+        width: 100,
+        height: 217,
+        fit: BoxFit.fill,
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final profileImage = user?.data?.profilePicture ?? "";
@@ -114,42 +125,9 @@ class TopBar extends StatelessWidget {
                 height: 60,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: black, width: 3),
+                  border: Border.all(color: lightPrimaryColor, width: 3),
                 ),
-                child: ClipOval(
-                  child: ColorFiltered(
-                    colorFilter: ColorFilter.mode(
-                      Colors.black.withValues(alpha: 0.3), // ✅ use withOpacity
-                      BlendMode.darken,
-                    ),
-                    child: profileImage != null &&
-                        profileImage!.isNotEmpty &&
-                        profileImage != "null"
-                        ? FutureBuilder<ImageProvider>(
-                      future: loadFixedNetworkImage(profileImage!), // ✅ fix orientation
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState == ConnectionState.waiting ||
-                            snapshot.hasError ||
-                            !snapshot.hasData) {
-                          // ✅ Show placeholder while loading or on error
-                          return Image.asset(
-                            'assets/images/default_image.png',
-                            fit: BoxFit.contain,
-                          );
-                        }
-                        // ✅ Once loaded, show the fixed image
-                        return Image(
-                          image: snapshot.data!,
-                          fit: BoxFit.contain,
-                        );
-                      },
-                    )
-                        : Image.asset(
-                      'assets/images/default_image.png',
-                      fit: BoxFit.contain,
-                    ),
-                  ),
-                ),
+                child: ProfileAvatar(url: profileImage, size: 60),
               ),
 
               // Badge
@@ -193,7 +171,10 @@ class TopBar extends StatelessWidget {
           ],
         ),
         const Spacer(),
-        IconButton(onPressed: _openFreshchat, icon: Icon(LucideIcons.messagesSquare, size: 35)) ,
+        IconButton(
+          onPressed: () => openLiveChat(context),
+          icon: Icon(LucideIcons.messagesSquare, size: 35),
+        ),
       ],
     );
   }

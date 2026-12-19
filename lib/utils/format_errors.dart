@@ -1,41 +1,53 @@
-List<String> extractErrorMessages(Map<String, dynamic> errorData) {
-  final List<String> messages = [];
-
-  String prettify(String key) {
-    // Replace underscores with spaces and capitalize each word
-    return key
-        .replaceAll('_', ' ')
-        .split(' ')
-        .map((word) =>
-    word.isNotEmpty ? word[0].toUpperCase() + word.substring(1) : '')
-        .join(' ');
+List<String> extractErrorMessages(dynamic errorData) {
+  final messages = <String>{};
+  const wrappers = {
+    'errors',
+    'data',
+    'message',
+    'detail',
+    'non_field_errors',
+    '__all__',
+  };
+  const metadata = {'type', 'code', 'status', 'attr'};
+  String label(String path) {
+    final parts = path
+        .split(RegExp(r'[._\s]+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    return [
+      for (var i = 0; i < parts.length; i++)
+        if (i == 0 || parts[i] != parts[i - 1])
+          parts[i][0].toUpperCase() + parts[i].substring(1),
+    ].join(' ');
   }
 
-  errorData.forEach((key, value) {
-    if (value is List) {
-      for (final msg in value) {
-        messages.add('${prettify(key)}: $msg');
+  void visit(dynamic value, [String path = '']) {
+    if (value is String && value.trim().isNotEmpty) {
+      messages.add(
+        path.isEmpty ? value.trim() : '${label(path)}: ${value.trim()}',
+      );
+    } else if (value is List) {
+      for (final item in value) {
+        visit(item, path);
       }
-    }
-    else if (value is Map<String, dynamic>) {
-      value.forEach((subKey, subValue) {
-        // Collapse cases like referral.referral or password.password
-        final String finalKey =
-        key == subKey ? key : '$key $subKey';
-
-        if (subValue is List) {
-          for (final msg in subValue) {
-            messages.add('${prettify(finalKey)}: $msg');
-          }
-        } else {
-          messages.add('${prettify(finalKey)}: $subValue');
-        }
+    } else if (value is Map) {
+      if (value['detail'] is String) {
+        final field = value['attr'] is String ? value['attr'] as String : path;
+        visit(value['detail'], wrappers.contains(field) ? '' : field);
+        return;
+      }
+      value.forEach((key, item) {
+        if (metadata.contains(key)) return;
+        visit(
+          item,
+          wrappers.contains(key)
+              ? path
+              : [path, key.toString()].where((p) => p.isNotEmpty).join('.'),
+        );
       });
     }
-    else {
-      messages.add('${prettify(key)}: $value');
-    }
-  });
+  }
 
-  return messages;
+  visit(errorData);
+  return messages.toList();
 }

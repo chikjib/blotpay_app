@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:blotpay/styles/colors.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -7,16 +8,49 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/secure_auth_service.dart';
 
-import 'package:blotpay/styles/colors.dart';
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:local_auth/local_auth.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import '../services/secure_auth_service.dart';
+/// Runs a payment through the shared PIN/biometric authorization screen.
+/// Return false when a review is cancelled; throw to show a retryable error.
+Future<void> showTransactionAuthorization(
+  BuildContext context, {
+  required Future<bool> Function(String pin) onAuthorize,
+}) async {
+  final errors = ValueNotifier<String?>(null);
+  try {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => AuthorizeTransactionModal(
+        errorNotifier: errors,
+        onPinComplete: (pin) async {
+          try {
+            final completed = await onAuthorize(pin);
+            if (completed && sheetContext.mounted) {
+              Navigator.pop(sheetContext);
+            }
+            if (completed)
+              unawaited(
+                SecureAuthService.enableBiometricsByDefault(verifiedPin: pin),
+              );
+          } catch (error) {
+            if (sheetContext.mounted) {
+              errors.value = error.toString().replaceFirst('Exception: ', '');
+            }
+          }
+        },
+      ),
+    );
+  } finally {
+    errors.dispose();
+  }
+}
 
 class AuthorizeTransactionModal extends StatefulWidget {
-  final Function(String pin) onPinComplete;
+  final Future<void> Function(String pin) onPinComplete;
   final ValueNotifier<String?> errorNotifier;
 
   const AuthorizeTransactionModal({
@@ -30,14 +64,14 @@ class AuthorizeTransactionModal extends StatefulWidget {
       _AuthorizeTransactionModalState();
 }
 
-class _AuthorizeTransactionModalState extends State<AuthorizeTransactionModal> with TickerProviderStateMixin{
+class _AuthorizeTransactionModalState extends State<AuthorizeTransactionModal>
+    with TickerProviderStateMixin {
   String pin = '';
   bool _hasTriggered = false;
   bool biometricEnabled = false;
   bool _isAuthenticating = false;
 
   late AnimationController _controller;
-
 
   // NEW FLAG
   @override
@@ -56,13 +90,13 @@ class _AuthorizeTransactionModalState extends State<AuthorizeTransactionModal> w
     if (widget.errorNotifier.value != null && mounted) {
       setState(() {
         pin = '';
-        _hasTriggered = false;
       });
     }
   }
 
   Future<void> _loadBiometricPreference() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       biometricEnabled = prefs.getBool("biometric_tx_enabled") ?? false;
     });
@@ -75,26 +109,29 @@ class _AuthorizeTransactionModalState extends State<AuthorizeTransactionModal> w
     super.dispose();
   }
 
-  Future<void> _handlePinEntry(
-    String enteredPin, {
-    bool fromBiometric = false,
-  }) async {
-    if (_hasTriggered) return;
+  Future<void> _handlePinEntry(String enteredPin) async {
+    if (_hasTriggered || !RegExp(r'^\d{4}$').hasMatch(enteredPin)) return;
+    widget.errorNotifier.value = null;
     setState(() => _hasTriggered = true);
-    await widget.onPinComplete(enteredPin);
-    if (mounted && !fromBiometric) {
-      // 🔹 Only reset if it's manual pin entry
-      setState(() {
-        _hasTriggered = false;
-        if (widget.errorNotifier.value != null) {
+    try {
+      await widget.onPinComplete(enteredPin);
+    } catch (_) {
+      if (mounted) {
+        widget.errorNotifier.value =
+            'Unable to authorize transaction. Please try again.';
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _hasTriggered = false;
           pin = '';
-        }
-      });
+        });
+      }
     }
   }
 
   Future<void> _handleBiometricAuth() async {
-    if (_isAuthenticating) return;
+    if (_isAuthenticating || _hasTriggered) return;
     setState(() => _isAuthenticating = true);
     final auth = LocalAuthentication();
     try {
@@ -105,17 +142,19 @@ class _AuthorizeTransactionModalState extends State<AuthorizeTransactionModal> w
           stickyAuth: false,
         ),
       );
-      if (didAuthenticate) {
-        final storedPin = await SecureAuthService.getTransactionPin();
-        if (storedPin != null && mounted) {
-          // 🔹 Pass flag to avoid resetting twice
-          await _handlePinEntry(storedPin, fromBiometric: true);
-        } else {
-          widget.errorNotifier.value = "No stored transaction PIN found";
-        }
+      if (!mounted || !didAuthenticate) return;
+      final storedPin = await SecureAuthService.getTransactionPin();
+      if (!mounted) return;
+      if (storedPin != null && RegExp(r'^\d{4}$').hasMatch(storedPin)) {
+        await _handlePinEntry(storedPin);
+      } else {
+        widget.errorNotifier.value =
+            "No saved PIN. Enter your PIN and re-enable biometric transactions.";
       }
-    } catch (e) {
-      widget.errorNotifier.value = "Biometric authentication failed";
+    } catch (_) {
+      if (mounted) {
+        widget.errorNotifier.value = "Biometric authentication failed";
+      }
     } finally {
       if (mounted) setState(() => _isAuthenticating = false);
     }
@@ -124,120 +163,124 @@ class _AuthorizeTransactionModalState extends State<AuthorizeTransactionModal> w
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
-    return SafeArea(
-      child: Scaffold(
-        backgroundColor: myLightGrey,
-        appBar: AppBar(
+    return PopScope(
+      canPop: !_hasTriggered && !_isAuthenticating,
+      child: SafeArea(
+        child: Scaffold(
           backgroundColor: myLightGrey,
-          elevation: 0,
-          automaticallyImplyLeading: false,
-        ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  IconButton(
-                    icon: Icon(
-                      Icons.close,
-                      color: _hasTriggered ? Colors.grey : Colors.black,
-                      size: 30,
+          appBar: AppBar(
+            backgroundColor: myLightGrey,
+            elevation: 0,
+            automaticallyImplyLeading: false,
+          ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  children: [
+                    IconButton(
+                      icon: Icon(
+                        Icons.close,
+                        color: _hasTriggered ? Colors.grey : Colors.black,
+                        size: 30,
+                      ),
+                      onPressed: (_hasTriggered || _isAuthenticating)
+                          ? null
+                          : () {
+                              Navigator.pop(context);
+                              widget.errorNotifier.value = null;
+                              _hasTriggered = false;
+                            },
                     ),
-                    onPressed: _hasTriggered
-                        ? null
-                        : () {
-                            Navigator.pop(context);
-                            widget.errorNotifier.value = null;
-                            _hasTriggered = false;
-                          },
-                  ),
-                  const Text(
-                    'Authorize Transaction',
-                    style: TextStyle(
-                      color: Colors.black,
-                      fontWeight: FontWeight.w500,
-                      fontSize: 18,
+                    const Text(
+                      'Authorize Transaction',
+                      style: TextStyle(
+                        color: Colors.black,
+                        fontWeight: FontWeight.w500,
+                        fontSize: 18,
+                      ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                CircleAvatar(
+                  radius: 50,
+                  backgroundColor: primaryColor,
+                  foregroundColor: white,
+                  child: Icon(
+                    FontAwesomeIcons.key.data,
+                    size: 45,
+                    color: white,
                   ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              CircleAvatar(
-                radius: 50,
-                backgroundColor: primaryColor,
-                foregroundColor: white,
-                child: Icon(FontAwesomeIcons.key, size: 45, color: white),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                "Enter transaction pin",
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                "Confirm by entering your 4-digit pin",
-                style: TextStyle(color: Colors.grey),
-              ),
-              ValueListenableBuilder<String?>(
-                valueListenable: widget.errorNotifier,
-                builder: (_, error, __) {
-                  return error != null
-                      ? Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Text(
-                            error,
-                            style: const TextStyle(color: Colors.red),
-                          ),
-                        )
-                      : const SizedBox.shrink();
-                },
-              ),
-              const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(4, (index) {
-                return AnimatedBuilder(
-                  animation: _controller,
-                  builder: (_, child) {
-                    double scale = 1.0;
-
-                    if (_hasTriggered) {
-                      // Wave animation
-                      final delay = index * 0.2;
-                      final value = (_controller.value - delay) % 1;
-                      scale = 0.6 + (value * 0.6);
-                    }
-
-                    return Transform.scale(
-                      scale: scale,
-                      child: child,
-                    );
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  "Enter transaction pin",
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  "Confirm by entering your 4-digit pin",
+                  style: TextStyle(color: Colors.grey),
+                ),
+                ValueListenableBuilder<String?>(
+                  valueListenable: widget.errorNotifier,
+                  builder: (_, error, __) {
+                    return error != null
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              error,
+                              style: const TextStyle(color: Colors.red),
+                            ),
+                          )
+                        : const SizedBox.shrink();
                   },
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 15),
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: _hasTriggered
-                          ? primaryColor // all filled while loading
-                          : index < pin.length
-                          ? primaryColor
-                          : Colors.transparent,
-                      border: Border.all(color: primaryColor),
-                    ),
-                  ),
-                );
-              }),
-            ),
-              const SizedBox(height: 20),
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(4, (index) {
+                    return AnimatedBuilder(
+                      animation: _controller,
+                      builder: (_, child) {
+                        double scale = 1.0;
 
-              /// 🔹 Keypad is shrink-wrapped now
-              buildKeypad(size),
-            ],
+                        if (_hasTriggered) {
+                          // Wave animation
+                          final delay = index * 0.2;
+                          final value = (_controller.value - delay) % 1;
+                          scale = 0.6 + (value * 0.6);
+                        }
+
+                        return Transform.scale(scale: scale, child: child);
+                      },
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 15),
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _hasTriggered
+                              ? primaryColor // all filled while loading
+                              : index < pin.length
+                              ? primaryColor
+                              : Colors.transparent,
+                          border: Border.all(color: primaryColor),
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+                const SizedBox(height: 20),
+
+                /// 🔹 Keypad is shrink-wrapped now
+                buildKeypad(size),
+              ],
+            ),
           ),
         ),
       ),
@@ -279,7 +322,9 @@ class _AuthorizeTransactionModalState extends State<AuthorizeTransactionModal> w
         final key = keys[i];
         if (biometricEnabled && key == 'submit') {
           return ElevatedButton(
-            onPressed: _hasTriggered ? null : _handleBiometricAuth,
+            onPressed: (_hasTriggered || _isAuthenticating)
+                ? null
+                : _handleBiometricAuth,
             style: ElevatedButton.styleFrom(
               shape: const CircleBorder(),
               backgroundColor: primaryColor,
@@ -293,7 +338,7 @@ class _AuthorizeTransactionModalState extends State<AuthorizeTransactionModal> w
           width: buttonSize,
           height: buttonSize,
           child: ElevatedButton(
-            onPressed: _hasTriggered
+            onPressed: (_hasTriggered || _isAuthenticating)
                 ? null
                 : () {
                     if (key == 'back') {

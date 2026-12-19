@@ -1,3 +1,5 @@
+import '../../widgets/auth_form_surface.dart';
+import '../../providers/Database/db_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -14,8 +16,6 @@ import 'package:blotpay/widgets/custom_text_field.dart';
 import 'package:local_auth/local_auth.dart';
 
 import '../../models/User/user_model.dart';
-import '../../providers/Database/db_provider.dart';
-import '../services/secure_auth_service.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -36,8 +36,6 @@ class _LoginPageState extends State<LoginPage> {
   UserModel? user;
   // String biometricText = "";
 
-
-
   @override
   void initState() {
     super.initState();
@@ -47,7 +45,6 @@ class _LoginPageState extends State<LoginPage> {
     // });
 
     _loadDetails();
-
   }
 
   @override
@@ -79,17 +76,14 @@ class _LoginPageState extends State<LoginPage> {
   }) async {
     setState(() => _isLoading = true);
 
-
     final authProvider = Provider.of<AuthenticationProvider>(
       context,
       listen: false,
     );
 
-    await DatabaseProvider().switchUser(); //Switch User first
-
     final result = await authProvider.loginUser(
       identifier: identifier.trim(),
-      password: password.trim(),
+      password: password,
     );
 
     if (!mounted) return;
@@ -97,21 +91,9 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => _isLoading = false);
 
     if (result['success'] == true) {
-      // ✅ Save for biometric login later (only on normal login)
-      if (!biometric) {
-        debugPrint("biometric set");
-        await SecureAuthService.saveLoginCredentials(identifier, password);
-      }
-      if (!mounted) return; // <- ensure widget is still alive before navigation
-
-      // success(message: result['message'], context: context);
       PageNavigator(ctx: context).nextPageOnly(page: const Dashboard());
     } else {
-      if (biometric) {
-        // If biometric auto-login fails, clear stored credentials
-        await SecureAuthService.clearAll();
-      }
-      if (!mounted) return; // <- ensure widget is still alive before navigation
+      if (!mounted) return;
 
       snack_error(message: result['message'], context: context);
     }
@@ -174,154 +156,142 @@ class _LoginPageState extends State<LoginPage> {
     );
 
     return PopScope(
-        canPop: !_isSubmitting, // ✅ block back if still loading
-        onPopInvokedWithResult: (didPop, result) {
-      if (!didPop) {
-        debugPrint("Back press blocked while loading...");
-      }
-    },
-    child: Scaffold(
-      backgroundColor: myLightGrey,
-      appBar: AppBar(
-        backgroundColor: myLightGrey,
-        elevation: 0,
-        // leading: IconButton(
-        //   icon: Icon(LucideIcons.chevronLeft, color: black),
-        //   onPressed: () => Navigator.of(context).pop(),
-        // ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Login",
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: black,
+      canPop: !_isSubmitting, // ✅ block back if still loading
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          debugPrint("Back press blocked while loading...");
+        }
+      },
+      child: Scaffold(
+        backgroundColor: const Color(0xfff3f7fc),
+        appBar: AppBar(
+          backgroundColor: const Color(0xfff3f7fc),
+          elevation: 0,
+          // leading: IconButton(
+          //   icon: Icon(LucideIcons.chevronLeft, color: black),
+          //   onPressed: () => Navigator.of(context).pop(),
+          // ),
+        ),
+        body: SafeArea(
+          child: AuthScrollBody(
+            child: AuthFormSurface(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const AuthHeader(
+                    title: 'Welcome back',
+                    subtitle:
+                        'Sign in to manage your wallet and everyday payments.',
                   ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  "Welcome back!",
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: grey,
+                  customTextField(
+                    title: 'Email Address or Username',
+                    controller: _identifier,
+                    hint: 'Enter your email address or username',
+                    type: TextInputType.text,
+                    myIcon: const Icon(Icons.person_outlined, size: 22),
                   ),
-                ),
-                const SizedBox(height: 60),
 
-                customTextField(
-                  title: 'Email Address or Username',
-                  controller: _identifier,
-                  hint: 'Enter your email address or username',
-                  type: TextInputType.text,
-                  myIcon: const Icon(Icons.person_outlined, size: 30),
-                ),
-
-                customTextField(
-                  title: 'Password',
-                  controller: _password,
-                  hint: 'Enter your secured password',
-                  obscure: _obscure,
-                  myIcon: const Icon(Icons.password, size: 30),
-                  suffixIcon: IconButton(
-                    onPressed: () => setState(() => _obscure = !_obscure),
-                    icon: Icon(
-                      _obscure ? Icons.visibility_off : Icons.visibility,
-                      size: 30,
-                    ),
-                  ),
-                ),
-
-                Align(
-                  alignment: Alignment.topRight,
-                  child: GestureDetector(
-                    onTap: () {
-                      PageNavigator(
-                        ctx: context,
-                      ).nextPage(page: const ForgotPasswordPage());
-                    },
-                    child: const Text(
-                      'Forgot Password?',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
+                  customTextField(
+                    title: 'Password',
+                    controller: _password,
+                    hint: 'Enter your secured password',
+                    obscure: _obscure,
+                    myIcon: const Icon(Icons.password, size: 22),
+                    suffixIcon: IconButton(
+                      onPressed: () => setState(() => _obscure = !_obscure),
+                      icon: Icon(
+                        _obscure ? Icons.visibility_off : Icons.visibility,
+                        size: 22,
                       ),
                     ),
                   ),
-                ),
 
-                const SizedBox(height: 15),
-
-              Consumer<AuthenticationProvider>(
-                builder: (context, auth, child) {
-                  return customButton(
-                    text: 'Log In',
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    tap: () async {
-                      if (_isSubmitting) return; // ✅ prevent double taps
-
-                      if (_identifier.text.isEmpty || _password.text.isEmpty) {
-                        snack_error(
-                          message: "All fields are required!",
-                          context: context,
-                        );
-                        return;
-                      }
-
-                      setState(() => _isSubmitting = true);
-
-                      await _loginUser( context, _identifier.text, _password.text, );
-
-                      if (!mounted) return;
-                      setState(() => _isSubmitting = false);
-
-                    },
-                    context: context,
-                    status: _isLoading || auth.isLoading,
-                  );
-                },
-              ),
-
-
-              const SizedBox(height: 15),
-
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      "Don't have an account? ",
-                      style: TextStyle(fontSize: 16, color: grey),
-                    ),
-                    GestureDetector(
+                  Align(
+                    alignment: Alignment.topRight,
+                    child: GestureDetector(
                       onTap: () {
                         PageNavigator(
                           ctx: context,
-                        ).nextPage(page: const RegisterPage());
+                        ).nextPage(page: const ForgotPasswordPage());
                       },
                       child: const Text(
-                        'Create Account',
+                        'Forgot Password?',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
-                  ],
-                ),
-              ],
+                  ),
+
+                  const SizedBox(height: 15),
+
+                  Consumer<AuthenticationProvider>(
+                    builder: (context, auth, child) {
+                      return customButton(
+                        text: 'Log In',
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        tap: () async {
+                          if (_isSubmitting) return; // ✅ prevent double taps
+
+                          if (_identifier.text.isEmpty ||
+                              _password.text.isEmpty) {
+                            snack_error(
+                              message: "All fields are required!",
+                              context: context,
+                            );
+                            return;
+                          }
+
+                          setState(() => _isSubmitting = true);
+
+                          await _loginUser(
+                            context,
+                            _identifier.text,
+                            _password.text,
+                          );
+
+                          if (!mounted) return;
+                          setState(() => _isSubmitting = false);
+                        },
+                        context: context,
+                        status: _isLoading || auth.isLoading,
+                      );
+                    },
+                  ),
+
+                  const SizedBox(height: 15),
+
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    children: [
+                      Text(
+                        "Don't have an account? ",
+                        style: TextStyle(fontSize: 13, color: grey),
+                      ),
+                      GestureDetector(
+                        onTap: () {
+                          PageNavigator(
+                            ctx: context,
+                          ).nextPage(page: const RegisterPage());
+                        },
+                        child: const Text(
+                          'Create Account',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
-    )
     );
   }
 }

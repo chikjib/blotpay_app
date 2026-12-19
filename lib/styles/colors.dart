@@ -18,10 +18,10 @@ Color myLightGrey = Color(0xfffafbfb);
 
 Color white = const Color(0xffFFFFFF);
 
-Color black = const Color(0xff060518);
+Color black = const Color(0xff101c2e);
 
 Color red = const Color(0xfff10909);
 
-Color pink = const Color(0xff9F2B68);
+Color pink = const Color(0xff0a3a8b);
 
-Color purple = const Color(0xff9C27B0);
+Color purple = const Color(0xff0a3a8b);

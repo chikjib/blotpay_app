@@ -1,3 +1,4 @@
+import '../../widgets/profile_avatar.dart';
 import 'dart:io';
 import 'package:blotpay/screens/AccountPage/account_page.dart';
 import 'package:blotpay/widgets/custom_button.dart';
@@ -5,12 +6,11 @@ import 'package:blotpay/widgets/custom_text_field.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:image_picker/image_picker.dart';
+import '../../widgets/avatar_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:image/image.dart' as img;
 import '../DashboardPage/dashboard.dart';
-
 
 import '../../models/User/user_model.dart';
 import '../../providers/UserProvider/user_provider.dart';
@@ -31,7 +31,7 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   File? _imageFile;
-  final picker = ImagePicker();
+
   final _formKey = GlobalKey<FormState>();
 
   final TextEditingController _fullNameController = TextEditingController();
@@ -54,47 +54,17 @@ class _ProfilePageState extends State<ProfilePage> {
     print(profileImageUrl);
   }
 
-  Future<File> fixExifRotation(File file) async {
-    final bytes = await file.readAsBytes();
-    final originalImage = img.decodeImage(bytes);
-
-    if (originalImage == null) return file;
-
-    // This automatically fixes orientation based on EXIF
-    final fixedImage = img.bakeOrientation(originalImage);
-
-    final fixedBytes = img.encodeJpg(fixedImage);
-    final newFile = await file.writeAsBytes(fixedBytes, flush: true);
-
-    return newFile;
-  }
-
-  Future<File> stripExifData(File file) async {
-  final bytes = await file.readAsBytes();
-  final image = img.decodeImage(bytes);
-  if (image == null) return file;
-
-  // Re-encode without EXIF metadata
-  final strippedBytes = img.encodeJpg(image, quality: 95);
-
-  final tempDir = Directory.systemTemp;
-  final strippedFile = File('${tempDir.path}/no_exif_${DateTime.now().millisecondsSinceEpoch}.jpg');
-  await strippedFile.writeAsBytes(strippedBytes, flush: true);
-
-  return strippedFile;
-}
-
-
-  // Pick image from gallery
   Future<void> _pickImage() async {
-    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
-    if (pickedFile != null) {
-      File file = File(pickedFile.path);
-      file = await fixExifRotation(file); // 👈 fix orientation here
-      file = await stripExifData(file);
-      setState(() {
-        _imageFile = file;
-      });
+    try {
+      final file = await chooseAvatar(context);
+      if (file != null && mounted) setState(() => _imageFile = file);
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unable to select avatar. Please try again.'),
+          ),
+        );
     }
   }
 
@@ -142,7 +112,8 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _looksUpsideDown(img.Image image) {
     final int width = image.width;
     final int height = image.height;
-    final int sampleRows = (height * 0.15).toInt(); // use 15% top & bottom slices
+    final int sampleRows = (height * 0.15)
+        .toInt(); // use 15% top & bottom slices
 
     double topBrightness = 0;
     double bottomBrightness = 0;
@@ -180,286 +151,224 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-        canPop: !_isSubmitting, // ✅ block back if still loading
-        onPopInvokedWithResult: (didPop, result) {
-      if (!didPop) {
-        debugPrint("Back press blocked while loading...");
-      }
-    },
-    child: Scaffold(
-      backgroundColor: myLightGrey,
-      appBar: AppBar(
+      canPop: !_isSubmitting, // ✅ block back if still loading
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          debugPrint("Back press blocked while loading...");
+        }
+      },
+      child: Scaffold(
         backgroundColor: myLightGrey,
-        elevation: 0,
-        title: const Text(
-          'Profile Details',
-          style: TextStyle(
-            fontSize: 20,
-            color: Colors.black,
-            fontWeight: FontWeight.w600,
+        appBar: AppBar(
+          backgroundColor: myLightGrey,
+          elevation: 0,
+          title: const Text(
+            'Profile Details',
+            style: TextStyle(
+              fontSize: 20,
+              color: Colors.black,
+              fontWeight: FontWeight.w600,
+            ),
           ),
+          leading: IconButton(
+            icon: Icon(LucideIcons.chevronLeft600, color: black),
+            onPressed: () {
+              Navigator.of(context).pop();
+            },
+          ),
+          centerTitle: false,
         ),
-        leading: IconButton(
-          icon: Icon(LucideIcons.chevronLeft600, color: black),
-          onPressed: () {
-            Navigator.of(context).pop();
-          },
-        ),
-        centerTitle: false,
-      ),
-      body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(20.0),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              children: [
-                const SizedBox(height: 15),
+        body: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(20.0),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                children: [
+                  const SizedBox(height: 15),
 
-                // Profile Picture
-                Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Container(
-                      width: 100,
-                      height: 100,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: black, // border color
-                          width: 3, // border thickness
-                        ),
-                      ),
-                      child: ClipOval(
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            _imageFile != null
-                                ? Image.file(
-                              _imageFile!,
-                              fit: BoxFit.cover,
-                            )
-                                : (profileImageUrl != null &&
-                                profileImageUrl!.isNotEmpty &&
-                                profileImageUrl != "null"
-                                ? FutureBuilder<ImageProvider>(
-                              future: loadFixedNetworkImage(profileImageUrl!), // ✅ fix orientation
-                              builder: (context, snapshot) {
-                                if (snapshot.connectionState == ConnectionState.waiting ||
-                                    snapshot.hasError ||
-                                    !snapshot.hasData) {
-                                  // ✅ static placeholder
-                                  return Image.asset(
-                                    'assets/images/default_image.png',
-                                    fit: BoxFit.contain,
-                                  );
-                                }
-                                return Image(
-                                  image: snapshot.data!,
-                                  fit: BoxFit.contain,
-                                );
-                              },
-                            )
-                                : Image.asset(
-                              'assets/images/default_image.png',
-                              fit: BoxFit.contain,
-                            )),
-
-                            // ✅ dimming overlay
-                            Container(
-                              color: Colors.black.withValues(alpha: 0.3),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      bottom: 0,
-                      top: 0,
-                      child: GestureDetector(
-                        onTap: _pickImage,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: primaryColor,
-                          ),
-                          padding: const EdgeInsets.all(10),
-                          child: const Icon(
-                            LucideIcons.camera,
-                            color: Colors.white,
-                            size: 28,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 10),
-                Text(
-                  widget.user!.data!.fullName.toString(),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Container(
-                  width: 100,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 0,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: white,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  // Profile Picture
+                  Stack(
+                    alignment: Alignment.center,
                     children: [
                       Container(
+                        width: 100,
+                        height: 100,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: Colors.grey,
+                          border: Border.all(
+                            color: black, // border color
+                            width: 3, // border thickness
+                          ),
                         ),
-                        child: Icon(LucideIcons.badgeCheck600),
+                        child: ClipOval(
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              _imageFile != null
+                                  ? Image.file(_imageFile!, fit: BoxFit.cover)
+                                  : ProfileAvatar(
+                                      url: profileImageUrl,
+                                      size: 100,
+                                    ),
+
+                              // ✅ dimming overlay
+                              Container(
+                                color: Colors.black.withValues(alpha: 0.3),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                      const SizedBox(width: 5),
-                      Text(
-                        toSentenceCase(widget.user!.data!.userLevel.toString()),
-                        style: TextStyle(fontWeight: FontWeight.bold),
+                      Positioned(
+                        bottom: 0,
+                        top: 0,
+                        child: GestureDetector(
+                          onTap: _pickImage,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: primaryColor,
+                            ),
+                            padding: const EdgeInsets.all(10),
+                            child: const Icon(
+                              LucideIcons.pencil,
+                              color: Colors.white,
+                              size: 28,
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 20),
 
-                // Full Name (Read Only)
-                customTextField(
-                  title: 'Full Name',
-                  controller: _fullNameController,
-                  type: TextInputType.text,
-                  myIcon: const Icon(Icons.person_outlined, size: 30),
-                ),
-
-                const SizedBox(height: 15),
-
-                // Email (Read Only)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "Email",
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 16,
-                        color: black,
-                      ),
+                  const SizedBox(height: 10),
+                  Text(
+                    widget.user!.data!.fullName.toString(),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
                     ),
-                    Container(
-                      alignment: Alignment.centerLeft,
-                      margin: const EdgeInsets.symmetric(vertical: 10),
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 5,
-                        horizontal: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(10),
-                        color: Colors.transparent,
-                      ),
-                      child: TextFormField(
-                        controller: _emailController,
-                        readOnly: true,
-                        decoration: InputDecoration(
-                          contentPadding: const EdgeInsets.symmetric(
-                            vertical: 25.0,
-                            horizontal: 16.0,
+                  ),
+                  const SizedBox(height: 5),
+                  Container(
+                    width: 100,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 0,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: white,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.grey,
                           ),
-
-                          border: OutlineInputBorder(
-                            borderSide: BorderSide(
-                              color: primaryColor,
-                              width: 2.0,
-                            ),
-                            borderRadius: BorderRadius.circular(8.0),
-                          ),
-                          prefixIcon: Icon(Icons.email, color: Colors.grey),
-                          suffixIcon: Icon(
-                            Icons.check_circle,
-                            color: Colors.green,
-                          ),
+                          child: Icon(LucideIcons.badgeCheck600),
                         ),
-                      ),
+                        const SizedBox(width: 5),
+                        Text(
+                          toSentenceCase(
+                            widget.user!.data!.userLevel.toString(),
+                          ),
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 20),
 
-                const SizedBox(height: 15),
+                  // Full Name (Read Only)
+                  customTextField(
+                    title: 'Full Name',
+                    controller: _fullNameController,
+                    type: TextInputType.text,
+                    myIcon: const Icon(Icons.person_outlined, size: 30),
+                  ),
 
-                // Phone Number (Editable)
-                customTextField(
-                  title: 'Phone Number',
-                  controller: _phoneController,
-                  type: TextInputType.text,
-                  myIcon: const Icon(Icons.phone_android, size: 30),
-                ),
+                  const SizedBox(height: 15),
 
-                const SizedBox(height: 30),
+                  // Email (Read Only)
+                  customTextField(
+                    title: 'Email',
+                    controller: _emailController,
+                    readOnly: true,
+                    myIcon: const Icon(Icons.email_outlined),
+                  ),
 
-                // Save Button
-                Consumer<UserProvider>(
-                  builder: (context, userUpdate, child) {
-                    return customButton(
-                      text: 'Save Changes',
-                      fontSize: 18,
-                      tap: () async {
-                        if (_isSubmitting) return;
+                  const SizedBox(height: 15),
 
-                        if (_formKey.currentState!.validate()) {
-                          _formKey.currentState!.save();
+                  // Phone Number (Editable)
+                  customTextField(
+                    title: 'Phone Number',
+                    controller: _phoneController,
+                    type: TextInputType.text,
+                    myIcon: const Icon(Icons.phone_android, size: 30),
+                  ),
 
-                          setState(() => _isSubmitting = true);
+                  const SizedBox(height: 30),
 
-                          final result = await userUpdate.updateUser(
-                            photo: _imageFile, // File? type
-                            fullName: _fullNameController.text.trim(),
-                            phoneNo: _phoneController.text.trim(),
-                            context: context,
-                          );
+                  // Save Button
+                  Consumer<UserProvider>(
+                    builder: (context, userUpdate, child) {
+                      return customButton(
+                        text: 'Save Changes',
+                        fontSize: 18,
+                        tap: () async {
+                          if (_isSubmitting) return;
 
-                          if (!mounted) return;
-                          setState(() => _isSubmitting = false);
+                          if (_formKey.currentState!.validate()) {
+                            _formKey.currentState!.save();
 
-                          // ✅ Handle result directly
-                          if (result["success"] == true) {
-                            sendNotification("User Update", "Your profile has been updated");
-                            customDialogSuccess(
-                              context,
-                              result["message"],
-                              "User Update",
-                              const Dashboard(),
+                            setState(() => _isSubmitting = true);
+
+                            final result = await userUpdate.updateUser(
+                              photo: _imageFile, // File? type
+                              fullName: _fullNameController.text.trim(),
+                              phoneNo: _phoneController.text.trim(),
+                              context: context,
                             );
-                          } else {
-                            customDialogError(
-                              context,
-                              result["message"],
-                              "User Update",
-                            );
+
+                            if (!mounted) return;
+                            setState(() => _isSubmitting = false);
+
+                            // ✅ Handle result directly
+                            if (result["success"] == true) {
+                              sendNotification(
+                                "User Update",
+                                "Your profile has been updated",
+                              );
+                              customDialogSuccess(
+                                context,
+                                result["message"],
+                                "User Update",
+                                const Dashboard(),
+                              );
+                            } else {
+                              customDialogError(
+                                context,
+                                result["message"],
+                                "User Update",
+                              );
+                            }
                           }
-                        }
-                      },
-                      context: context,
-                      status: userUpdate.status,
-                    );
-                  },
-                )
-
-              ],
+                        },
+                        context: context,
+                        status: userUpdate.status,
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
-    )
     );
   }
 }

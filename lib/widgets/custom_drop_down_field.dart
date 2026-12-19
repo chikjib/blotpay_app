@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:blotpay/styles/colors.dart';
 
-
-Widget customDropDownField(
-    {String? title,
-      String? initialValue,
-      List<String>? items,
-      required Function(String?)? onChanged,
-      BuildContext? context}) {
-  return  Column(
+Widget customDropDownField({
+  String? title,
+  String? initialValue,
+  List<String>? items,
+  required Function(String?)? onChanged,
+  BuildContext? context,
+}) {
+  return Column(
     children: [
       Container(
         alignment: Alignment.centerLeft,
@@ -17,40 +17,44 @@ Widget customDropDownField(
           title!,
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            fontSize: 16,
+            fontSize: 14,
             color: black,
           ),
         ),
       ),
-      Container(
-        margin: const EdgeInsets.symmetric(vertical: 10),
-        padding: const EdgeInsets.symmetric(
-            vertical: 5, horizontal: 10),
-        decoration: ShapeDecoration(
-          shape: RoundedRectangleBorder(
-            side: BorderSide(color: primaryColor, width: 2.0, style: BorderStyle.solid),
-            borderRadius: const BorderRadius.all(Radius.circular(5.0))
-          )
-          // border: Border(b)
-        ),
-        width: MediaQuery.of(context!).size.width,
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton(
-            value: initialValue,
-            icon: const Icon(Icons.keyboard_arrow_down),
-            dropdownColor: white,
-            focusColor: lightGrey,
-            items: items?.map((String items) {
-              return DropdownMenuItem(
-                  value: items, child: Text(items));
-            }).toList(),
-            // isDense: true,
-            // isExpanded: true,
-            onChanged: onChanged,
-
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: DropdownButtonFormField<String>(
+          initialValue: initialValue,
+          isExpanded: true,
+          isDense: true,
+          iconSize: 20,
+          style: TextStyle(
+            fontFamily: 'Rubik',
+            fontSize: 14,
+            height: 1.2,
+            color: black,
           ),
+          decoration: InputDecoration(
+            isDense: true,
+            constraints: const BoxConstraints(minHeight: 56),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 16,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: primaryColor, width: 2),
+            ),
+          ),
+          icon: const Icon(Icons.keyboard_arrow_down),
+          dropdownColor: white,
+          items: items
+              ?.map((item) => DropdownMenuItem(value: item, child: Text(item)))
+              .toList(),
+          onChanged: onChanged,
         ),
-      )
+      ),
     ],
   );
 }

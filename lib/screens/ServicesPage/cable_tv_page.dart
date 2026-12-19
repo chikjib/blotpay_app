@@ -420,8 +420,7 @@ class _CableTvPageState extends State<CableTvPage> {
               debugPrint("Back press blocked while loading...");
             }
           },
-          child:
-          AuthorizeTransactionModal(
+          child: AuthorizeTransactionModal(
             onPinComplete: (pin) async {
               setState(() => _isSubmitting = true);
 
@@ -753,7 +752,10 @@ class _CableTvPageState extends State<CableTvPage> {
                                       isVerifying = false;
                                     });
                                   } else {
-                                    snack_error(message: result["message"], context: context);
+                                    snack_error(
+                                      message: result["message"],
+                                      context: context,
+                                    );
                                     setState(() => isVerifying = false);
                                   }
                                 }
@@ -854,9 +856,11 @@ class _CableTvPageState extends State<CableTvPage> {
                                   margin: const EdgeInsets.symmetric(
                                     vertical: 10,
                                   ),
+                                  constraints: const BoxConstraints(
+                                    minHeight: 56,
+                                  ),
                                   padding: const EdgeInsets.symmetric(
-                                    vertical: 15,
-                                    horizontal: 10,
+                                    horizontal: 16,
                                   ),
                                   decoration: ShapeDecoration(
                                     shape: RoundedRectangleBorder(
@@ -1034,9 +1038,11 @@ class _CableTvPageState extends State<CableTvPage> {
                                         margin: const EdgeInsets.symmetric(
                                           vertical: 10,
                                         ),
+                                        constraints: const BoxConstraints(
+                                          minHeight: 56,
+                                        ),
                                         padding: const EdgeInsets.symmetric(
-                                          vertical: 15,
-                                          horizontal: 10,
+                                          horizontal: 16,
                                         ),
                                         decoration: ShapeDecoration(
                                           shape: RoundedRectangleBorder(

@@ -426,8 +426,7 @@ class _ExamPageState extends State<ExamPage> {
               debugPrint("Back press blocked while loading...");
             }
           },
-          child:
-          AuthorizeTransactionModal(
+          child: AuthorizeTransactionModal(
             onPinComplete: (pin) async {
               setState(() => _isSubmitting = true);
 
@@ -437,7 +436,9 @@ class _ExamPageState extends State<ExamPage> {
               final result = await exam.buyExam(
                 packageId: packageId.toString(),
                 phone: _phone.text,
-                profileCode: _profileId.text.isNotEmpty ? _profileId.text : null,
+                profileCode: _profileId.text.isNotEmpty
+                    ? _profileId.text
+                    : null,
                 variationCode: variationCode.toString(),
                 serviceId: serviceId,
                 transactionPin: pin,
@@ -480,8 +481,7 @@ class _ExamPageState extends State<ExamPage> {
               }
             },
             errorNotifier: errorNotifier,
-          )
-          ,
+          ),
         );
       },
     );
@@ -570,9 +570,11 @@ class _ExamPageState extends State<ExamPage> {
                                   margin: const EdgeInsets.symmetric(
                                     vertical: 10,
                                   ),
+                                  constraints: const BoxConstraints(
+                                    minHeight: 56,
+                                  ),
                                   padding: const EdgeInsets.symmetric(
-                                    vertical: 20,
-                                    horizontal: 10,
+                                    horizontal: 16,
                                   ),
                                   decoration: ShapeDecoration(
                                     shape: RoundedRectangleBorder(
@@ -885,7 +887,10 @@ class _ExamPageState extends State<ExamPage> {
                                   isLoading = false;
                                 });
                               } else {
-                                snack_error(message: result["message"], context: context);
+                                snack_error(
+                                  message: result["message"],
+                                  context: context,
+                                );
                                 setState(() => isLoading = false);
                               }
                             }
@@ -920,9 +925,11 @@ class _ExamPageState extends State<ExamPage> {
                                   margin: const EdgeInsets.symmetric(
                                     vertical: 10,
                                   ),
+                                  constraints: const BoxConstraints(
+                                    minHeight: 56,
+                                  ),
                                   padding: const EdgeInsets.symmetric(
-                                    vertical: 20,
-                                    horizontal: 10,
+                                    horizontal: 16,
                                   ),
                                   decoration: ShapeDecoration(
                                     shape: RoundedRectangleBorder(

@@ -24,17 +24,20 @@ class _IntroPageState extends State<IntroPage> {
     {
       "image": "assets/images/onboarding-screen1.svg",
       "title": "Send Money & Pay Bills",
-      "subtitle": "Enjoy seamless transactions on bill payments and money transfers."
+      "subtitle":
+          "Enjoy seamless transactions on bill payments and money transfers.",
     },
     {
       "image": "assets/images/onboarding-screen2.svg",
       "title": "Convert Airtime to Cash",
-      "subtitle": "Easily convert unused airtime to cash directly to your wallet."
+      "subtitle":
+          "Easily convert unused airtime to cash directly to your wallet.",
     },
     {
       "image": "assets/images/onboarding-screen1.svg",
       "title": "Fast & Secure",
-      "subtitle": "Experience fast, reliable, and secure transactions anytime, anywhere."
+      "subtitle":
+          "Experience fast, reliable, and secure transactions anytime, anywhere.",
     },
   ];
 
@@ -49,7 +52,10 @@ class _IntroPageState extends State<IntroPage> {
           children: [
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16.0,
+                  vertical: 20,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
@@ -98,7 +104,9 @@ class _IntroPageState extends State<IntroPage> {
                             ),
                             const SizedBox(height: 8),
                             Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8.0,
+                              ),
                               child: Text(
                                 slide["subtitle"] ?? "",
                                 style: TextStyle(
@@ -113,19 +121,20 @@ class _IntroPageState extends State<IntroPage> {
                       },
                     ),
 
-
                     // Dot indicators
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: List.generate(
                         carouselSlides.length,
-                            (index) => AnimatedContainer(
+                        (index) => AnimatedContainer(
                           duration: const Duration(milliseconds: 300),
                           margin: const EdgeInsets.symmetric(horizontal: 4),
                           width: _currentIndex == index ? 12 : 8,
                           height: 8,
                           decoration: BoxDecoration(
-                            color: _currentIndex == index ? primaryColor : Colors.grey[300],
+                            color: _currentIndex == index
+                                ? primaryColor
+                                : Colors.grey[300],
                             borderRadius: BorderRadius.circular(4),
                           ),
                         ),
@@ -143,13 +152,17 @@ class _IntroPageState extends State<IntroPage> {
                 children: [
                   customButton(
                     text: "Join Blotpay",
-                    tap: () => PageNavigator(ctx: context).nextPage(page: const RegisterPage()),
+                    tap: () => PageNavigator(
+                      ctx: context,
+                    ).nextPage(page: const RegisterPage()),
                     context: context,
                   ),
                   const SizedBox(height: 12),
 
                   OutlinedButton(
-                    onPressed: () => PageNavigator(ctx: context).nextPageOnly(page: const LoginPage()),
+                    onPressed: () => PageNavigator(
+                      ctx: context,
+                    ).nextPageOnly(page: const LoginPage()),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(double.infinity, 50),
                       padding: const EdgeInsets.symmetric(vertical: 15),

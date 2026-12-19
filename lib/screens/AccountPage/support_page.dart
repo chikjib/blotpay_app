@@ -1,7 +1,7 @@
 import 'package:blotpay/constants/app_constants.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:freshchat_sdk/freshchat_sdk.dart';
+import 'package:blotpay/screens/AccountPage/live_chat_page.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -25,10 +25,6 @@ class ContactSupportPage extends StatelessWidget {
     }
   }
 
-  void _openFreshchat() async {
-    Freshchat.showConversations();
-  }
-
   Widget _buildContactTile({
     required IconData icon,
     required String title,
@@ -42,14 +38,17 @@ class ContactSupportPage extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha:0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 6,
             offset: const Offset(0, 3),
           ),
         ],
       ),
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+        contentPadding: const EdgeInsets.symmetric(
+          vertical: 10,
+          horizontal: 16,
+        ),
         leading: Container(
           height: 45,
           width: 45,
@@ -69,10 +68,7 @@ class ContactSupportPage extends StatelessWidget {
         ),
         subtitle: Text(
           subtitle,
-          style: TextStyle(
-            fontSize: 13,
-            color: Colors.grey.shade600,
-          ),
+          style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
         ),
         trailing: Icon(LucideIcons.chevronRight, size: 16, color: black),
         onTap: onTap,
@@ -108,7 +104,7 @@ class ContactSupportPage extends StatelessWidget {
         child: ListView(
           children: [
             _buildContactTile(
-              icon: FontAwesomeIcons.bullhorn,
+              icon: FontAwesomeIcons.bullhorn.data,
               title: "Whatsapp Channel",
               subtitle: "Join our Whatsapp Channel",
               onTap: () => _launchUrl(whatsappChannel), // change number
@@ -117,7 +113,7 @@ class ContactSupportPage extends StatelessWidget {
               icon: Icons.chat_bubble_outline,
               title: "Live Chat",
               subtitle: "Get instant support via live chat",
-              onTap: _openFreshchat,
+              onTap: () => openLiveChat(context),
             ),
             _buildContactTile(
               icon: LucideIcons.messageSquareText,
@@ -126,25 +122,26 @@ class ContactSupportPage extends StatelessWidget {
               onTap: () => _launchUrl("mailto:$emailUs"), // change email
             ),
             _buildContactTile(
-              icon: FontAwesomeIcons.whatsapp,
+              icon: FontAwesomeIcons.whatsapp.data,
               title: "WhatsApp",
               subtitle: "Available 24/7... For swift response",
-              onTap: () => _launchUrl("https://wa.me/$whatsappNumber"), // change number
+              onTap: () =>
+                  _launchUrl("https://wa.me/$whatsappNumber"), // change number
             ),
             _buildContactTile(
-              icon: FontAwesomeIcons.facebook,
+              icon: FontAwesomeIcons.facebook.data,
               title: "Facebook",
               subtitle: "Reach us on Facebook",
               onTap: () => _launchUrl(facebookPage),
             ),
             _buildContactTile(
-              icon: FontAwesomeIcons.x,
+              icon: FontAwesomeIcons.x.data,
               title: "X",
               subtitle: "Reach us on X",
               onTap: () => _launchUrl(xPage),
             ),
             _buildContactTile(
-              icon: FontAwesomeIcons.instagram,
+              icon: FontAwesomeIcons.instagram.data,
               title: "Instagram",
               subtitle: "Reach us on Instagram",
               onTap: () => _launchUrl(instagramPage),

@@ -53,7 +53,6 @@ class _BuyDataPageState extends State<BuyDataPage> {
 
   Future<BeneficiaryModel>? beneficiaries;
 
-
   Datum? selectedNetwork;
   String? networkType;
   final ValueNotifier<String?> errorNotifier = ValueNotifier(null);
@@ -426,8 +425,7 @@ class _BuyDataPageState extends State<BuyDataPage> {
               debugPrint("Back press blocked while loading...");
             }
           },
-          child:
-          AuthorizeTransactionModal(
+          child: AuthorizeTransactionModal(
             onPinComplete: (pin) async {
               setState(() => _isSubmitting = true);
 
@@ -491,8 +489,7 @@ class _BuyDataPageState extends State<BuyDataPage> {
               }
             },
             errorNotifier: errorNotifier,
-          )
-
+          ),
         );
       },
     );
@@ -663,13 +660,15 @@ class _BuyDataPageState extends State<BuyDataPage> {
                                                   );
                                               _amount.text = "";
 
-                                              beneficiaries = BeneficiaryProvider()
-                                                  .getBeneficiaries(
-                                                categoryId: 2,
-                                                networkType: selectedNetwork!
-                                                    .networkType
-                                                    .toString(),
-                                              );
+                                              beneficiaries =
+                                                  BeneficiaryProvider()
+                                                      .getBeneficiaries(
+                                                        categoryId: 2,
+                                                        networkType:
+                                                            selectedNetwork!
+                                                                .networkType
+                                                                .toString(),
+                                                      );
                                             });
                                           },
                                           child: Stack(
@@ -822,7 +821,9 @@ class _BuyDataPageState extends State<BuyDataPage> {
                                   ? (list.length > 3 ? 4 : list.length + 1)
                                   : 0,
                               itemBuilder: (context, index) {
-                                final maxVisible = list.length > 3 ? 3 : list.length;
+                                final maxVisible = list.length > 3
+                                    ? 3
+                                    : list.length;
 
                                 /// SEE ALL (always last)
                                 if (index == maxVisible) {
@@ -831,7 +832,10 @@ class _BuyDataPageState extends State<BuyDataPage> {
                                       final selected = await Navigator.push(
                                         context,
                                         MaterialPageRoute(
-                                          builder: (_) => const AllBeneficiariesPage(categoryId: 2),
+                                          builder: (_) =>
+                                              const AllBeneficiariesPage(
+                                                categoryId: 2,
+                                              ),
                                         ),
                                       );
 
@@ -894,7 +898,11 @@ class _BuyDataPageState extends State<BuyDataPage> {
                                             width: 55,
                                             height: 55,
                                             decoration: BoxDecoration(
-                                              color: beneficiaryClickedIndex == index ? Colors.blue.shade200: Colors.grey.shade200,
+                                              color:
+                                                  beneficiaryClickedIndex ==
+                                                      index
+                                                  ? Colors.blue.shade200
+                                                  : Colors.grey.shade200,
                                               shape: BoxShape.circle,
                                             ),
                                             child: const Icon(
@@ -905,7 +913,10 @@ class _BuyDataPageState extends State<BuyDataPage> {
                                           ),
                                           const SizedBox(height: 6),
                                           Text(
-                                            user?.data?.phoneNo == beneficiary.phoneNo ? "My Number" : beneficiary.name.toString(),
+                                            user?.data?.phoneNo ==
+                                                    beneficiary.phoneNo
+                                                ? "My Number"
+                                                : beneficiary.name.toString(),
                                             textAlign: TextAlign.center,
                                             overflow: TextOverflow.ellipsis,
                                             style: const TextStyle(
@@ -948,9 +959,9 @@ class _BuyDataPageState extends State<BuyDataPage> {
                             ),
                             Container(
                               margin: const EdgeInsets.symmetric(vertical: 10),
+                              constraints: const BoxConstraints(minHeight: 56),
                               padding: const EdgeInsets.symmetric(
-                                vertical: 15,
-                                horizontal: 10,
+                                horizontal: 16,
                               ),
                               decoration: ShapeDecoration(
                                 shape: RoundedRectangleBorder(
@@ -1112,9 +1123,9 @@ class _BuyDataPageState extends State<BuyDataPage> {
                             ),
                             Container(
                               margin: const EdgeInsets.symmetric(vertical: 10),
+                              constraints: const BoxConstraints(minHeight: 56),
                               padding: const EdgeInsets.symmetric(
-                                vertical: 15,
-                                horizontal: 10,
+                                horizontal: 16,
                               ),
                               decoration: ShapeDecoration(
                                 shape: RoundedRectangleBorder(
@@ -1320,7 +1331,7 @@ class _BuyDataPageState extends State<BuyDataPage> {
                       description.toString(),
                       style: TextStyle(fontSize: 16, color: primaryColor),
                     ),
-const SizedBox(height: 20,),
+                  const SizedBox(height: 20),
                   Row(
                     children: [
                       GestureDetector(

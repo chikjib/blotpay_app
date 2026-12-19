@@ -8,6 +8,7 @@ import 'package:blotpay/models/User/user_model.dart';
 import 'package:blotpay/providers/Database/db_provider.dart';
 
 import '../../helpers/auth_helpers.dart';
+import '../../screens/services/secure_auth_service.dart';
 
 class UserProvider extends ChangeNotifier {
   final requestBaseUrl = AppConstant.baseUrl;
@@ -68,12 +69,21 @@ class UserProvider extends ChangeNotifier {
 
       if (res.statusCode == 200 || res.statusCode == 201) {
         await getUser(context: context);
-        return {"success": true, "message": data['message'] ?? "Account upgraded successfully"};
+        return {
+          "success": true,
+          "message": data['message'] ?? "Account upgraded successfully",
+        };
       } else {
-        return {"success": false, "message": data['message'] ?? "Account upgrade failed"};
+        return {
+          "success": false,
+          "message": data['message'] ?? "Account upgrade failed",
+        };
       }
     } on SocketException {
-      return {"success": false, "message": "Internet connection is not available"};
+      return {
+        "success": false,
+        "message": "Internet connection is not available",
+      };
     } catch (e) {
       print("::: $e");
       return {"success": false, "message": "Please try again"};
@@ -93,7 +103,11 @@ class UserProvider extends ChangeNotifier {
     _status = true;
     notifyListeners();
 
-    final body = {"old_password": oldPassword, "password": newPassword, "password2": confirmPassword};
+    final body = {
+      "old_password": oldPassword,
+      "password": newPassword,
+      "password2": confirmPassword,
+    };
 
     try {
       final res = await authPut("/change-password/", body, context: context);
@@ -103,10 +117,17 @@ class UserProvider extends ChangeNotifier {
         await getUser(context: context);
         return {"success": true, "message": "Password Changed Successfully"};
       } else {
-        return {"success": false, "message": data['data']?['old_password']?[0] ?? "Password change failed"};
+        return {
+          "success": false,
+          "message":
+              data['data']?['old_password']?[0] ?? "Password change failed",
+        };
       }
     } on SocketException {
-      return {"success": false, "message": "Internet connection is not available"};
+      return {
+        "success": false,
+        "message": "Internet connection is not available",
+      };
     } catch (e) {
       print("::: $e");
       return {"success": false, "message": "Please try again"};
@@ -131,13 +152,22 @@ class UserProvider extends ChangeNotifier {
       final data = json.decode(res.body);
 
       if (res.statusCode == 200 || res.statusCode == 201) {
+        await SecureAuthService.enableBiometricsByDefault(verifiedPin: newPin);
+        await SecureAuthService.updateTransactionPinIfEnabled(newPin);
         await getUser(context: context);
         return {"success": true, "message": "Pin Created Successfully"};
       } else {
-        return {"success": false, "message": data['data']?['transaction_pin']?[0] ?? "Pin creation failed"};
+        return {
+          "success": false,
+          "message":
+              data['data']?['transaction_pin']?[0] ?? "Pin creation failed",
+        };
       }
     } on SocketException {
-      return {"success": false, "message": "Internet connection is not available"};
+      return {
+        "success": false,
+        "message": "Internet connection is not available",
+      };
     } catch (e) {
       print("::: $e");
       return {"success": false, "message": "Please try again"};
@@ -163,13 +193,21 @@ class UserProvider extends ChangeNotifier {
       final data = json.decode(res.body);
 
       if (res.statusCode == 200 || res.statusCode == 201) {
+        await SecureAuthService.enableBiometricsByDefault(verifiedPin: newPin);
+        await SecureAuthService.updateTransactionPinIfEnabled(newPin);
         await getUser(context: context);
         return {"success": true, "message": "Pin Updated Successfully"};
       } else {
-        return {"success": false, "message": data['message'] ?? "Pin change failed"};
+        return {
+          "success": false,
+          "message": data['message'] ?? "Pin change failed",
+        };
       }
     } on SocketException {
-      return {"success": false, "message": "Internet connection is not available"};
+      return {
+        "success": false,
+        "message": "Internet connection is not available",
+      };
     } catch (e) {
       print("::: $e");
       return {"success": false, "message": "Please try again"};
@@ -188,16 +226,27 @@ class UserProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final res = await authPost("/request-reset-pin/", {"email": email}, context: context!);
+      final res = await authPost("/request-reset-pin/", {
+        "email": email,
+      }, context: context!);
 
       if (res.statusCode == 200 || res.statusCode == 201) {
         await getUser(context: context);
-        return {"success": true, "message": "Email sent successfully, click okay to continue"};
+        return {
+          "success": true,
+          "message": "Email sent successfully, click okay to continue",
+        };
       } else {
-        return {"success": false, "message": "Pin request error: User not found!"};
+        return {
+          "success": false,
+          "message": "Pin request error: User not found!",
+        };
       }
     } on SocketException {
-      return {"success": false, "message": "Internet connection is not available"};
+      return {
+        "success": false,
+        "message": "Internet connection is not available",
+      };
     } catch (e) {
       print("::: $e");
       return {"success": false, "message": "Please try again"};
@@ -217,20 +266,34 @@ class UserProvider extends ChangeNotifier {
     _status = true;
     notifyListeners();
 
-    final body = {"email": email, "otp": otp, "transaction_pin": transactionPin};
+    final body = {
+      "email": email,
+      "otp": otp,
+      "transaction_pin": transactionPin,
+    };
 
     try {
       final res = await authPost("/verify-reset-pin/", body, context: context!);
       final data = json.decode(res.body);
 
       if (res.statusCode == 200 || res.statusCode == 201) {
+        await SecureAuthService.enableBiometricsByDefault(
+          verifiedPin: transactionPin,
+        );
+        await SecureAuthService.updateTransactionPinIfEnabled(transactionPin);
         await getUser(context: context);
         return {"success": true, "message": "Pin reset successful"};
       } else {
-        return {"success": false, "message": data['message'] ?? "Pin reset failed"};
+        return {
+          "success": false,
+          "message": data['message'] ?? "Pin reset failed",
+        };
       }
     } on SocketException {
-      return {"success": false, "message": "Internet connection is not available"};
+      return {
+        "success": false,
+        "message": "Internet connection is not available",
+      };
     } catch (e) {
       print("::: $e");
       return {"success": false, "message": "Please try again"};
@@ -266,10 +329,16 @@ class UserProvider extends ChangeNotifier {
         return {"success": true, "message": "User updated successfully"};
       } else {
         final data = json.decode(res.body);
-        return {"success": false, "message": data['message'] ?? "Update failed"};
+        return {
+          "success": false,
+          "message": data['message'] ?? "Update failed",
+        };
       }
     } on SocketException {
-      return {"success": false, "message": "Internet connection is not available"};
+      return {
+        "success": false,
+        "message": "Internet connection is not available",
+      };
     } catch (e) {
       print("::: $e");
       return {"success": false, "message": "Please try again"};
@@ -311,7 +380,7 @@ class UserProvider extends ChangeNotifier {
         return {
           "success": true,
           "message": data['message'] ?? "Virtual account created successfully",
-          "data": data['data'] ?? {}
+          "data": data['data'] ?? {},
         };
       } else {
         return {
@@ -326,17 +395,12 @@ class UserProvider extends ChangeNotifier {
       };
     } catch (e) {
       debugPrint("createVirtualAccount error: $e");
-      return {
-        "success": false,
-        "message": "Please try again",
-      };
+      return {"success": false, "message": "Please try again"};
     } finally {
       _status = false;
       notifyListeners();
     }
   }
-
-
 
   // ---------------- CLOSE ACCOUNT ----------------
   Future<Map<String, dynamic>> closeAccount({BuildContext? context}) async {
@@ -351,10 +415,16 @@ class UserProvider extends ChangeNotifier {
         return {"success": true, "message": "Account closed successfully"};
       } else {
         final data = json.decode(res.body);
-        return {"success": false, "message": data['message'] ?? "Account closure failed"};
+        return {
+          "success": false,
+          "message": data['message'] ?? "Account closure failed",
+        };
       }
     } on SocketException {
-      return {"success": false, "message": "Internet connection is not available"};
+      return {
+        "success": false,
+        "message": "Internet connection is not available",
+      };
     } catch (e) {
       print("::: $e");
       return {"success": false, "message": "Please try again"};
